@@ -224,6 +224,13 @@ function cmsOrigin(cmsAddress: string | undefined): string | null {
   return checked && "value" in checked ? checked.value.replace(/\/$/, "") : null;
 }
 
+/** The CMS's Export Data tool, for taking a copy of the CMS content before anything is removed. Null if the demo's CMS address isn't usable. */
+export async function cmsExportUrl(demo: { path: string; broken: boolean }): Promise<string | null> {
+  if (demo.broken) return null;
+  const origin = cmsOrigin((await readDemoSettings(demo.path, ["OPTIMIZELY_CMS_URL"])).OPTIMIZELY_CMS_URL);
+  return origin && `${origin}/ui/Settings/default#/Tools/ExportData`;
+}
+
 /**
  * Where the CMS editor opens a page: the demo's own CMS address plus the page key. The address has to pass
  * the same check as when it was saved (https, an .optimizely.com host), otherwise there is no link.

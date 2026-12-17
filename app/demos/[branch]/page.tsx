@@ -4,10 +4,11 @@ import type { Demo } from "@/lib/demos";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { getCmsApplication, getCmsAssetFolder, type CmsFailure } from "@/lib/demo-cms";
+import { cmsExportUrl, getCmsApplication, getCmsAssetFolder, type CmsFailure } from "@/lib/demo-cms";
 import { readDemoEnvForEdit } from "@/lib/demo-env";
 import { getDemo, readDemoEnvForDisplay } from "@/lib/demos";
 import EnvEditModal from "../../_components/EnvEditModal";
+import { Skull, StopSign, TrashCan, WarningTriangle } from "../../_components/DangerIcons";
 import RemoveDemoModal from "../../_components/RemoveDemoModal";
 import TextModal from "../../_components/TextModal";
 import SiteShell from "../../_components/SiteShell";
@@ -202,6 +203,7 @@ async function DemoContent({ params }: { params: PageProps<"/demos/[branch]">["p
   // Looked up in git's own list of demos, so a made-up address just shows "not found".
   const demo = await getDemo(branch);
   if (!demo) notFound();
+  const exportUrl = await cmsExportUrl(demo);
   const [env, editable] = demo.broken
     ? [{ state: "unreadable" } as const, { state: "unavailable" } as const]
     : await Promise.all([readDemoEnvForDisplay(demo.path), readDemoEnvForEdit(demo.path)]);
@@ -298,12 +300,44 @@ async function DemoContent({ params }: { params: PageProps<"/demos/[branch]">["p
         >
           <AssetFolderCard demo={demo} />
         </Suspense>
-        <section className={s.card}>
-          <h2>Remove this demo</h2>
-          <p>Delete its local folder and git branch and, if you choose, its CMS application, start page and asset folder.</p>
-          <div className={s.demoLinks}>
-            <RemoveDemoModal branch={demo.branch} name={demo.name} />
+        <section className={`${s.card} ${s.dangerCard}`} aria-labelledby="remove-demo-title">
+          <div className={s.hazard} aria-hidden="true" />
+          <div className={s.dangerInner}>
+            <div className={s.dangerBanner}>
+              <WarningTriangle size={34} />
+              <Skull size={38} />
+              <span>Danger zone</span>
+              <Skull size={38} />
+              <WarningTriangle size={34} />
+            </div>
+            <h2 id="remove-demo-title">Remove this demo</h2>
+            <ul className={s.dangerList}>
+              <li>
+                <TrashCan size={26} />
+                <span>Deletes the demo&apos;s local folder and git branch.</span>
+              </li>
+              <li>
+                <StopSign size={26} />
+                <span>
+                  If you choose, it also deletes the CMS application, start page and asset folder.{" "}
+                  <strong>CMS deletions are permanent and can&apos;t be undone.</strong>
+                </span>
+              </li>
+              <li>
+                <WarningTriangle size={26} />
+                <span>You&apos;ll review exactly what will go, and type the branch name, before anything is deleted.</span>
+              </li>
+            </ul>
+            <div className={s.demoLinks}>
+              {exportUrl && (
+                <a className={`${s.button} ${s.linkButton}`} href={exportUrl} target="_blank" rel="noopener noreferrer">
+                  Back up first: open Export Data in the CMS
+                </a>
+              )}
+              <RemoveDemoModal branch={demo.branch} name={demo.name} />
+            </div>
           </div>
+          <div className={s.hazard} aria-hidden="true" />
         </section>
       </div>
     </>

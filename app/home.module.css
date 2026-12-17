@@ -824,6 +824,66 @@
   padding: 0;
   list-style: none;
 }
+.dangerCard {
+  grid-column: 1 / -1; /* the whole row, so the warning can't be missed */
+  padding: 0;
+  overflow: hidden;
+  background: #fff5f4;
+  border: 3px solid #b42318;
+}
+.hazard {
+  height: 18px;
+  background: repeating-linear-gradient(-45deg, #facc15 0 16px, #111 16px 32px);
+}
+.dangerInner {
+  padding: 24px 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dangerBanner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: var(--r-sm);
+  background: #b42318;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.dangerCard h2 {
+  color: #b42318;
+}
+.dangerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dangerList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dangerList svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .dangerInner {
+    padding: 20px 20px 24px;
+  }
+  .dangerBanner {
+    font-size: 1.15rem;
+    gap: 8px;
+  }
+}
 .dangerButton {
   color: #b42318;
   border-color: #b42318;

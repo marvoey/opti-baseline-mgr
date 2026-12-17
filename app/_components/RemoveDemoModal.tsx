@@ -195,6 +195,16 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
             <p className={s.removeWarning} role="note">
               Things removed from the CMS are deleted permanently. They can&apos;t be restored from the CMS trash.
               {plan.prefix ? ` Content types starting with “${plan.prefix}” are not removed.` : " Content types are not removed."}
+              {plan.exportUrl && (
+                <>
+                  {" "}
+                  Want a copy first?{" "}
+                  <a href={plan.exportUrl} target="_blank" rel="noopener noreferrer">
+                    Open Export Data in the CMS
+                  </a>
+                  .
+                </>
+              )}
             </p>
 
             <div className={s.field}>

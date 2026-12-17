@@ -26,6 +26,7 @@ import {
   CmsStatusError,
   applicationKeyFor,
   cmsDelete,
+  cmsExportUrl,
   cmsGet,
   editorUrl,
   failureFrom,
@@ -57,7 +58,7 @@ export type RemovalPart = {
 };
 export type RemovalLocal = { state: "will-delete" | "blocked"; path: string; reasons: string[] };
 export type RemovalPlan =
-  | { state: "ok"; branch: string; name: string; prefix: string | null; local: RemovalLocal; application: RemovalPart; startPage: RemovalPart; assetFolder: RemovalPart }
+  | { state: "ok"; branch: string; name: string; prefix: string | null; exportUrl: string | null; local: RemovalLocal; application: RemovalPart; startPage: RemovalPart; assetFolder: RemovalPart }
   | { state: "not-found" }
   | { state: "forbidden" };
 
@@ -229,7 +230,7 @@ export async function buildRemovalPlan(branch: string, baseDir: string = baseCod
     startPage: { state: "unavailable", label: labels.startPage, detail, key: null },
     assetFolder: { state: "unavailable", label: labels.assetFolder, detail, key: null },
   });
-  const base = { state: "ok" as const, branch: demo.branch, name: demo.name, prefix: demo.prefix, local };
+  const base = { state: "ok" as const, branch: demo.branch, name: demo.name, prefix: demo.prefix, exportUrl: await cmsExportUrl(demo), local };
   const why = (failure: CmsFailure) =>
     failure.state === "no-credentials"
       ? "This demo's .env has no CMS Client ID and Secret, so the CMS can't be asked."
