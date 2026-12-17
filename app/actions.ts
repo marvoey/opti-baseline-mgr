@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { cloneBaseRepo, saveEnvValues, updateEnvValues, type CloneResult, type EnvFormResult } from "@/lib/base-repo";
 import { ENV_FIELDS } from "@/lib/env-fields";
+import { validateDemo, type DemoErrors } from "@/lib/demo-fields";
+import { startDemoSite, stopDemoSite } from "@/lib/demo-sites";
 import { isJobKind, startJob, stopJob } from "@/lib/jobs";
 import { isLocalRequest } from "@/lib/local-request";
 
@@ -67,12 +69,43 @@ export async function updateEnvValuesAction(_previous: EnvFormResult | null, for
 /** Starts one of the fixed setup commands. The only input is its name, checked against the allowed list. */
 export async function startJobAction(kind: string): Promise<{ ok: boolean; message: string }> {
   if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
-  if (!isJobKind(kind)) return { ok: false, message: "Unknown step." };
+  // The demo commands need values and have their own action below.
+  if (!isJobKind(kind) || kind === "demo-dry" || kind === "demo-create") return { ok: false, message: "Unknown step." };
   return startJob(kind);
+}
+
+/**
+ * Previews or creates a demo. The input is the four form values, which are checked here again with the same
+ * strict rules as the form; the server then only creates a demo that was just previewed with the same values.
+ */
+export async function startDemoAction(
+  mode: "preview" | "create" | "resume",
+  input: Record<string, unknown>,
+): Promise<{ ok: boolean; message: string; errors?: DemoErrors }> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  if (mode !== "preview" && mode !== "create" && mode !== "resume") return { ok: false, message: "Unknown step." };
+
+  // Take only the four expected fields, so nothing else in the request can reach the command.
+  const checked = validateDemo({ name: input?.name, branch: input?.branch, prefix: input?.prefix, opp: input?.opp });
+  if (!checked.ok) return { ok: false, message: "Check the highlighted boxes.", errors: checked.errors };
+
+  const result = await startJob(mode === "preview" ? "demo-dry" : "demo-create", { demo: checked.value, resume: mode === "resume" });
+  return result;
 }
 
 export async function stopJobAction(kind: string): Promise<{ ok: boolean; message: string }> {
   if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
   if (!isJobKind(kind)) return { ok: false, message: "Unknown step." };
   return stopJob(kind);
+}
+
+/** Starts a demo's website. The only input is the demo's branch; its folder comes from git, not from the request. */
+export async function startDemoSiteAction(branch: string): Promise<{ ok: boolean; message: string }> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  return startDemoSite(branch);
+}
+
+export async function stopDemoSiteAction(branch: string): Promise<{ ok: boolean; message: string }> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  return stopDemoSite(branch);
 }

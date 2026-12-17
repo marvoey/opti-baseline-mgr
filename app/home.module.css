@@ -808,3 +808,13 @@
     padding: 24px 20px;
   }
 }
+
+/* ---------- Create a demo ---------- */
+.page .planList {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+.page .planList li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}

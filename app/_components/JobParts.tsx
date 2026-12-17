@@ -4,7 +4,7 @@ import type { JobSnapshot } from "@/lib/jobs";
 import s from "../home.module.css";
 
 /** The command's output, tucked away until asked for. Text only, so nothing in it can run. */
-export function Log({ job }: { job: JobSnapshot | null | undefined }) {
+export function Log({ job }: { job: Pick<JobSnapshot, "output" | "state"> | null | undefined }) {
   if (!job || !job.output.trim()) return null;
   return (
     <details className={s.logBox} open={job.state === "running" ? true : undefined}>

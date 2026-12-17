@@ -3,15 +3,19 @@
  * their output so the page can show it live.
  *
  * What makes this safe to expose to the page:
- *  - A fixed list of five commands. Nothing the page sends ever becomes part of a command line.
+ *  - A fixed list of commands. The only things the page sends that reach a command line are the four
+ *    demo values, and those are re-checked on the server with strict rules (see demo-fields.ts).
  *  - Always run inside the verified base code folder, and only once the base code and .env check out.
  *  - No shell. A cleaned environment: only what yarn and node need, none of this app's own variables.
  *  - Output has the .env secrets scrubbed and terminal colour codes removed before it leaves the server.
- *  - Writing to the CMS (`push`) is refused unless a clean preview (`push-dry`) just ran. The server
- *    enforces this, so it doesn't depend on the button being disabled.
+ *  - Writing to the CMS (`push`, `demo-create`) is refused unless a clean preview (`push-dry`,
+ *    `demo-dry`) just ran, for exactly the same values. The server enforces this, so it doesn't depend
+ *    on the button being disabled.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import net from "node:net";
+import path from "node:path";
+import { sameDemo, validateDemo, type DemoInput } from "./demo-fields";
 import {
   baseCodePath,
   getBaseRepoStatus,
@@ -21,7 +25,7 @@ import {
   readEnvSecrets,
 } from "./base-repo";
 
-export type JobKind = "install" | "align" | "push-dry" | "push" | "site";
+export type JobKind = "install" | "align" | "push-dry" | "push" | "site" | "demo-dry" | "demo-create";
 type Def = { label: string; args: string[]; timeoutMs: number | null; needsPackages: boolean };
 
 export const JOB_DEFS: Record<JobKind, Def> = {
@@ -32,12 +36,36 @@ export const JOB_DEFS: Record<JobKind, Def> = {
   // Needed only once, to set up a new CMS, and only reachable after a clean preview.
   push: { label: "Add the content types to the CMS", args: ["cms:push", "--allow-main"], timeoutMs: 5 * 60_000, needsPackages: true },
   site: { label: "Start the website", args: ["dev"], timeoutMs: null, needsPackages: true },
+  // The demo commands add the four checked values (and --dry or --resume) in demoArgs().
+  "demo-dry": { label: "Preview the demo", args: ["site:new:local"], timeoutMs: 3 * 60_000, needsPackages: true },
+  // Creating the CMS pieces, the folder and the .env, then yarn install in the new folder.
+  "demo-create": { label: "Create the demo", args: ["site:new:local"], timeoutMs: 25 * 60_000, needsPackages: true },
 };
+
+const isDemoKind = (kind: JobKind) => kind === "demo-dry" || kind === "demo-create";
+
+/** The full command line for a demo job. Every value was checked by validateDemo, and none can start with "-". */
+function demoArgs(kind: "demo-dry" | "demo-create", demo: DemoInput, resume: boolean): string[] {
+  const args = [...JOB_DEFS[kind].args, demo.branch, "--prefix", demo.prefix, "--name", demo.name, "--opp", demo.opp];
+  if (kind === "demo-dry") args.push("--dry");
+  else if (resume) args.push("--resume");
+  return args;
+}
 
 export const isJobKind = (v: unknown): v is JobKind => typeof v === "string" && Object.hasOwn(JOB_DEFS, v);
 
 export type JobState = "running" | "passed" | "failed" | "stopped" | "timeout";
-export type SummaryKind = "passed" | "expected-missing" | "auth" | "other" | "preview-ok" | "preview-unexpected" | "nothing-to-push";
+export type SummaryKind =
+  | "passed"
+  | "expected-missing"
+  | "auth"
+  | "other"
+  | "preview-ok"
+  | "preview-unexpected"
+  | "nothing-to-push"
+  | "demo-preview-ok"
+  | "demo-created"
+  | "demo-blocked";
 export type JobSnapshot = {
   kind: JobKind;
   state: JobState;
@@ -46,6 +74,10 @@ export type JobSnapshot = {
   exitCode?: number | null;
   output: string;
   summary?: SummaryKind;
+  /** For the demo commands: what the command was run for, and, when the script refused, why. */
+  demo?: DemoInput;
+  resume?: boolean;
+  problems?: string[];
 };
 
 const EXPECTED_TYPES = ["Page", "RichTextBlock"];
@@ -70,7 +102,7 @@ if (!g.__demoMgrJobsExit) {
 
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 
-function clean(raw: string, secrets: string[]): string {
+export function clean(raw: string, secrets: string[]): string {
   let text = raw.replace(ANSI, "");
   for (const secret of secrets) text = text.split(secret).join("••••••");
   return text;
@@ -89,12 +121,23 @@ function parse(kind: JobKind, text: string, exitCode: number | null): SummaryKin
     const listed = [...text.matchAll(/^\s*→\s+(\S+)\s*$/gm)].map((m) => m[1]).sort();
     return listed.join() === [...EXPECTED_TYPES].sort().join() ? "preview-ok" : "preview-unexpected";
   }
+  if (kind === "demo-dry" || kind === "demo-create") {
+    if (exitCode === 0) return kind === "demo-dry" ? "demo-preview-ok" : "demo-created";
+    return /Cannot continue/.test(text) ? "demo-blocked" : "other";
+  }
   return undefined;
+}
+
+/** The reasons the script gave when it refused to go ahead ("✗ branch "acme" already exists …"). */
+function blockedReasons(text: string): string[] {
+  const at = text.indexOf("Cannot continue");
+  if (at < 0) return [];
+  return [...text.slice(at).matchAll(/^\s*✗\s+(.+)$/gm)].map((m) => m[1].trim().slice(0, 400)).slice(0, 10);
 }
 
 // ── process handling ──────────────────────────────────────────────────────────
 
-function cleanEnv(): NodeJS.ProcessEnv {
+export function cleanEnv(): NodeJS.ProcessEnv {
   const keep = new Set([
     "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "TMPDIR", "TMP", "TEMP",
     "VOLTA_HOME", "NVM_DIR", "NVM_BIN", "FNM_DIR", "FNM_MULTISHELL_PATH", "COREPACK_HOME",
@@ -114,7 +157,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
   return env as NodeJS.ProcessEnv;
 }
 
-function killGroup(child: ChildProcess | undefined, signal: NodeJS.Signals) {
+export function killGroup(child: ChildProcess | undefined, signal: NodeJS.Signals) {
   if (!child?.pid) return;
   try {
     process.kill(-child.pid, signal); // the whole group: yarn starts node, which starts more
@@ -154,8 +197,25 @@ export function snapshots(): Record<JobKind, JobSnapshot | null> {
   return out;
 }
 
-export async function startJob(kind: JobKind): Promise<{ ok: boolean; message: string }> {
+type StartOptions = { demo?: DemoInput; resume?: boolean };
+
+export async function startJob(kind: JobKind, options: StartOptions = {}): Promise<{ ok: boolean; message: string }> {
   const def = JOB_DEFS[kind];
+
+  // A demo command is only ever started with four values that pass the server's own check.
+  let demo: DemoInput | undefined;
+  if (isDemoKind(kind)) {
+    const checked = validateDemo({ ...options.demo });
+    if (!checked.ok) return { ok: false, message: "Check the highlighted boxes." };
+    demo = checked.value;
+    // The opportunity folder must not be the folder that holds the base code itself.
+    if (demo.opp === path.basename(path.dirname(baseCodePath()))) {
+      return { ok: false, message: `"${demo.opp}" is the folder the base code lives in. Choose another opportunity folder.` };
+    }
+  } else if (options.demo) {
+    return { ok: false, message: "Unknown step." };
+  }
+
   if (jobs.get(kind)?.state === "running") return { ok: false, message: `"${def.label}" is already running.` };
 
   const busy = [...jobs.values()].find((j) => j.state === "running" && j.kind !== kind && (kind === "install" || j.kind === "install" || (kind !== "site" && j.kind !== "site")));
@@ -172,16 +232,35 @@ export async function startJob(kind: JobKind): Promise<{ ok: boolean; message: s
       return { ok: false, message: "Run the preview first. It must list exactly Page and RichTextBlock." };
     }
   }
+  if (kind === "demo-create") {
+    if (!demo) return { ok: false, message: "Unknown step." };
+    const last = jobs.get("demo-create");
+    if (options.resume === true) {
+      // Trying again where it stopped: only for an earlier run of this same demo that didn't finish. That run
+      // already went through the preview check, and finishing it can take longer than the preview stays valid.
+      if (!(last && last.state !== "running" && last.state !== "passed" && sameDemo(last.demo, demo))) {
+        return { ok: false, message: "There's nothing to continue. Create the demo instead." };
+      }
+    } else {
+      const preview = jobs.get("demo-dry");
+      if (!preview || preview.state !== "passed" || preview.summary !== "demo-preview-ok" || Date.now() - (preview.endedAt ?? 0) > PREVIEW_VALID_MS || !sameDemo(preview.demo, demo)) {
+        return { ok: false, message: "Preview this demo first. If you changed anything since the preview, preview again." };
+      }
+      if (last?.state === "passed" && sameDemo(last.demo, demo)) return { ok: false, message: "This demo was already created." };
+    }
+  }
   if (kind === "site") {
     const port = await readEnvPort(dir);
     if (await portInUse(port)) return { ok: false, message: `Something is already running on port ${port}. Open http://localhost:${port}, or stop it first.` };
   }
 
-  const job: Job = { kind, state: "running", startedAt: Date.now(), rawOutput: "", secrets: await readEnvSecrets(dir) };
+  const resume = kind === "demo-create" && options.resume === true;
+  const job: Job = { kind, state: "running", startedAt: Date.now(), rawOutput: "", secrets: await readEnvSecrets(dir), demo, resume: resume || undefined };
   jobs.set(kind, job);
+  const commandArgs = demo && (kind === "demo-dry" || kind === "demo-create") ? demoArgs(kind, demo, resume) : def.args;
 
   // No shell, fixed arguments. detached puts it in its own process group so Stop can end all of it.
-  const child = spawn("yarn", def.args, { cwd: dir, env: cleanEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const child = spawn("yarn", commandArgs, { cwd: dir, env: cleanEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   job.child = child;
   const append = (chunk: Buffer) => {
     job.rawOutput = (job.rawOutput + chunk.toString("utf8")).slice(-MAX_OUTPUT);
@@ -207,10 +286,14 @@ export async function startJob(kind: JobKind): Promise<{ ok: boolean; message: s
     job.exitCode = code;
     job.endedAt = Date.now();
     job.state = job.stopRequested ? "stopped" : job.timedOut ? "timeout" : code === 0 ? "passed" : "failed";
-    if (job.state === "passed" || job.state === "failed") job.summary = parse(kind, clean(job.rawOutput, job.secrets), code);
+    if (job.state === "passed" || job.state === "failed") {
+      const text = clean(job.rawOutput, job.secrets);
+      job.summary = parse(kind, text, code);
+      if (job.summary === "demo-blocked") job.problems = blockedReasons(text);
+    }
   });
 
-  console.info(`[jobs] started ${kind}`);
+  console.info(`[jobs] started ${kind}`); // never the values: a demo name can identify a customer
   return { ok: true, message: `${def.label} started.` };
 }
 

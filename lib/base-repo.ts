@@ -550,10 +550,10 @@ export async function readEnvPort(dir: string = baseCodePath()): Promise<number>
 }
 
 /** The private values in .env, so command output can be scrubbed of them before it reaches the page. */
-export async function readEnvSecrets(dir: string = baseCodePath()): Promise<string[]> {
+export async function readEnvSecrets(dir: string = baseCodePath(), extraKeys: string[] = []): Promise<string[]> {
   try {
     const lines = (await readFile(path.join(dir, ENV_FILE), "utf8")).split(/\r?\n/);
-    const keys: EnvFieldKey[] = ["OPTIMIZELY_GRAPH_SINGLE_KEY", "OPTIMIZELY_CMS_CLIENT_ID", "OPTIMIZELY_CMS_CLIENT_SECRET"];
+    const keys: string[] = ["OPTIMIZELY_GRAPH_SINGLE_KEY", "OPTIMIZELY_CMS_CLIENT_ID", "OPTIMIZELY_CMS_CLIENT_SECRET", ...extraKeys];
     return keys.flatMap((key) => {
       const hit = lines.find((l) => l.startsWith(`${key}=`));
       const value = hit ? cleanPasted(hit.slice(key.length + 1)) : "";

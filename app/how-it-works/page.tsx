@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import SiteShell from "../_components/SiteShell";
 import s from "../home.module.css";
 
@@ -119,17 +120,12 @@ export default function HowItWorks() {
               more copying and pasting commands from the setup guide.
             </p>
             <div className={s.actions}>
-              <button
-                type="button"
-                className={`${s.button} ${s.buttonPrimary}`}
-                disabled
-              >
+              <Link href="/demos/new" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`}>
                 Create a demo
-              </button>
-              <button type="button" className={s.button} disabled>
+              </Link>
+              <Link href="/" className={`${s.button} ${s.linkButton}`}>
                 View demos
-              </button>
-              <span className={`${s.chip} ${s.chipSoon}`}>Coming soon</span>
+              </Link>
             </div>
           </div>
 
