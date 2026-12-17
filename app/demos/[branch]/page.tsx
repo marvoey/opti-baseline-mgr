@@ -188,7 +188,8 @@ async function CmsApplicationCard({ demo }: { demo: Demo }) {
   );
 }
 
-export default async function DemoDetail({ params }: PageProps<"/demos/[branch]">) {
+/** Everything that reads git, the disk and the CMS. Kept inside a Suspense boundary (see DemoDetail) so the page shell never waits on it. */
+async function DemoContent({ params }: { params: PageProps<"/demos/[branch]">["params"] }) {
   await connection(); // reads git and the disk, so never decided at build time
   const { branch } = await params;
   // Looked up in git's own list of demos, so a made-up address just shows "not found".
@@ -199,7 +200,7 @@ export default async function DemoDetail({ params }: PageProps<"/demos/[branch]"
     : await Promise.all([readDemoEnvForDisplay(demo.path), readDemoEnvForEdit(demo.path)]);
 
   return (
-    <SiteShell current="demos">
+    <>
       <p>
         <Link href="/">← All demos</Link>
       </p>
@@ -291,6 +292,23 @@ export default async function DemoDetail({ params }: PageProps<"/demos/[branch]"
           <AssetFolderCard demo={demo} />
         </Suspense>
       </div>
+    </>
+  );
+}
+
+export default function DemoDetail({ params }: PageProps<"/demos/[branch]">) {
+  return (
+    <SiteShell current="demos">
+      <Suspense
+        fallback={
+          <section className={s.card}>
+            <h2>Loading the demo…</h2>
+            <p className={s.muted}>Reading its folder and settings.</p>
+          </section>
+        }
+      >
+        <DemoContent params={params} />
+      </Suspense>
     </SiteShell>
   );
 }
