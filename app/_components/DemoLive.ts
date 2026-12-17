@@ -7,35 +7,30 @@ import type { DemoLiveState } from "@/lib/demo-sites";
 
 type Live = Record<string, DemoLiveState>;
 
-/** Live state of every demo's website. One shared poll for the whole dashboard, every few seconds while the tab is visible. */
+/**
+ * Live state of every demo's website. No timer: it is read once when the dashboard opens and again after
+ * each Start or Stop, and otherwise only when the page is refreshed.
+ */
 const listeners = new Set<() => void>();
-let timer: ReturnType<typeof setInterval> | undefined;
 let latest: Live | null = null;
 
 async function poll() {
-  if (document.visibilityState !== "visible") return;
   try {
     const response = await fetch("/api/demos", { cache: "no-store" });
     if (!response.ok) return;
     latest = ((await response.json()) as { demos: Live }).demos;
     for (const listener of listeners) listener();
   } catch {
-    // the next poll will try again
+    // the state stays as it was until the next refresh
   }
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (listeners.size === 1) {
-    void poll();
-    timer = setInterval(() => void poll(), 3000);
-  }
+  // The first view to appear reads the state once; a page refresh starts over.
+  if (listeners.size === 1) void poll();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && timer) {
-      clearInterval(timer);
-      timer = undefined;
-    }
   };
 }
 

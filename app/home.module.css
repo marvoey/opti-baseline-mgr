@@ -1023,8 +1023,36 @@
 }
 .demoTable {
   width: 100%;
+  min-width: 960px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.95rem;
+}
+/* Fixed column widths: the narrow columns stay put and the Deployed URL takes whatever is left. */
+.colName {
+  width: 18%;
+}
+.colServer {
+  width: 190px;
+}
+.colPort {
+  width: 90px;
+}
+.colBranch {
+  width: 16%;
+}
+.colDeployed {
+  width: auto;
+}
+.colActions {
+  width: 230px;
+}
+/* An address stays on one line and ends in an ellipsis; the full address is in the tooltip. */
+.cellUrl {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .demoTable th,
 .demoTable td {

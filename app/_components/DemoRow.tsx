@@ -24,7 +24,7 @@ export default function DemoRow({ demo }: { demo: Demo }) {
       <td>
         {localUrl ? (
           // Up and answering: the address says it all, so no badge.
-          <a href={localUrl} target="_blank" rel="noopener noreferrer">
+          <a className={s.cellUrl} href={localUrl} target="_blank" rel="noopener noreferrer" title={localUrl}>
             {shortUrl(localUrl)}
           </a>
         ) : (
@@ -39,7 +39,7 @@ export default function DemoRow({ demo }: { demo: Demo }) {
       </td>
       <td>
         {demo.deployedUrl ? (
-          <a href={demo.deployedUrl} target="_blank" rel="noopener noreferrer">
+          <a className={s.cellUrl} href={demo.deployedUrl} target="_blank" rel="noopener noreferrer" title={demo.deployedUrl}>
             {shortUrl(demo.deployedUrl)}
           </a>
         ) : (

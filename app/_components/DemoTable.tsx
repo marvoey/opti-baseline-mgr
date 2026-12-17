@@ -64,6 +64,14 @@ export default function DemoTable({ demos }: { demos: Demo[] }) {
 
       <div className={s.demoTableWrap}>
         <table className={s.demoTable}>
+          <colgroup>
+            <col className={s.colName} />
+            <col className={s.colServer} />
+            <col className={s.colPort} />
+            <col className={s.colBranch} />
+            <col className={s.colDeployed} />
+            <col className={s.colActions} />
+          </colgroup>
           <thead>
             <tr>
               {COLUMNS.map(({ key, label }) => {
