@@ -97,11 +97,24 @@
 .spacer {
   flex: 1;
 }
-.caption {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+.nav {
+  display: flex;
+  gap: 8px;
+}
+.page .nav a {
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  padding: 8px 18px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+.page .nav a:hover {
+  background: var(--n3);
+}
+.page .nav a[aria-current="page"] {
+  border-color: var(--fir);
+  background: var(--lf);
 }
 
 /* ---------- Layout ---------- */
@@ -523,6 +536,248 @@
   white-space: nowrap;
 }
 
+/* ---------- .env form ---------- */
+.envForm {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fieldLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.fieldNum {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--lf);
+  border: 2px solid var(--fir);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.input {
+  width: 100%;
+  font: 500 1rem/1.4 var(--mono);
+  color: var(--fir);
+  background: var(--n2);
+  border: 2px solid var(--fir);
+  border-radius: var(--r-sm);
+  padding: 14px 16px;
+}
+.input::placeholder {
+  color: #5d6f64;
+  font-family: var(--body);
+}
+.inputError {
+  background: var(--n1);
+  outline: 3px solid var(--fir);
+  outline-offset: 2px;
+}
+.page .fieldError {
+  font-weight: 700;
+}
+.page .fieldError::before {
+  content: "Fix this: ";
+}
+.page .fieldWhere {
+  font-size: 0.9rem;
+}
+.reveal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.reveal input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--go);
+}
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+/* ---------- Edit values ---------- */
+.editBlock {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 2px solid var(--fir);
+}
+.page .editTitle {
+  font-size: 1.3rem;
+  margin: 0;
+}
+.page .editNote {
+  margin-top: 6px;
+  font-size: 0.95rem;
+  max-width: 70ch;
+}
+
+/* ---------- Setup commands ---------- */
+.page .runSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 22px;
+}
+.runStep {
+  background: var(--n2);
+  border-radius: var(--r-sm);
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.runStep h3 {
+  font-size: 1.15rem;
+}
+.page .runResult {
+  font-weight: 700;
+  padding-left: 12px;
+  border-left: 4px solid var(--go);
+}
+.logBox {
+  width: 100%;
+  font-size: 0.9rem;
+}
+.logBox summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.log {
+  margin: 8px 0 0;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--fir);
+  color: var(--n1);
+  border-radius: var(--r-sm);
+  padding: 14px 16px;
+  font: 400 0.82rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Dashboard ---------- */
+.dashHead {
+  background: var(--lf);
+  border-radius: var(--r);
+  padding: 40px 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.dashHead .lede {
+  margin-top: 12px;
+  font-size: 1.1rem;
+  max-width: 60ch;
+}
+.dashHead .lede code {
+  overflow-wrap: anywhere;
+}
+.dashActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.demoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.demoCard {
+  background: var(--n1);
+  border-radius: var(--r);
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.demoTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stateRunning {
+  background: var(--lf);
+}
+.stateStopped {
+  background: var(--n3);
+}
+.stateBroken {
+  background: var(--fir);
+  color: var(--n1);
+}
+.page .demoMeta {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+}
+.demoMeta > div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 10px;
+}
+.demoMeta dt {
+  font-weight: 700;
+}
+.demoMeta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.demoMeta code {
+  font-size: 0.88em;
+}
+.demoLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+.page .linkButton {
+  display: inline-block;
+  text-decoration: none;
+  font-size: 0.92rem;
+  padding: 9px 18px;
+}
+.page .buttonPrimary.linkButton {
+  color: var(--lf);
+}
+.page .linkButton:hover {
+  background: var(--lf);
+  color: var(--fir);
+}
+.demoNote {
+  font-size: 0.92rem;
+}
+.page .dashFoot {
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 900px) {
   .hero {
@@ -535,8 +790,12 @@
   }
   .two,
   .jobs,
-  .notes {
+  .notes,
+  .demoGrid {
     grid-template-columns: 1fr;
+  }
+  .dashHead {
+    padding: 28px 24px;
   }
   .job,
   .job:nth-child(n + 4) {

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { BASE_REPO, getBaseRepoStatus, type CheckState } from "@/lib/base-repo";
 import s from "../home.module.css";
 import CloneButton from "./CloneButton";
+import EnvFilePanel from "./EnvFilePanel";
 
 const STATE_TEXT: Record<CheckState, string> = {
   pass: "Passed",
@@ -50,6 +51,7 @@ export default async function BaseRepoStatus() {
   // Everything passed: a slim banner, with the details one click away.
   if (status.ok) {
     return (
+      <>
       <details className={`${s.status} ${s.statusOk}`}>
         <summary className={s.statusSummary}>
           <span className={`${s.mark} ${s.mark_pass}`}>
@@ -67,6 +69,8 @@ export default async function BaseRepoStatus() {
         </summary>
         {checkList}
       </details>
+      <EnvFilePanel />
+      </>
     );
   }
 
