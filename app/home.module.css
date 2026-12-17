@@ -1,0 +1,408 @@
+/*
+ * Home page styles. Optimizely brand: Neutral 3 backdrop, Dark Fir type and strokes,
+ * LFGreen hero, white cards with a 32px radius, pill buttons. No gradients.
+ * CSS Modules scope every class to this page. Tailwind's preflight still applies
+ * underneath, so margins, lists and headings are restyled explicitly.
+ */
+
+.page {
+  --fir: #08251a;
+  --mid-fir: #0d3a29;
+  --lf: #abff44;
+  --grass: #7ddd3d;
+  --go: #3ab533;
+  --n1: #ffffff;
+  --n2: #eff6e9;
+  --n3: #e4f0da;
+  --blue: #91dbda;
+  --line: #cfe3bf;
+  --r: 32px;
+  --r-sm: 16px;
+  --display: var(--font-display), "Roboto Condensed", system-ui, sans-serif;
+  --body: var(--font-body), Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-mono), ui-monospace, Menlo, Consolas, monospace;
+
+  flex: 1 0 auto;
+  background: var(--n3);
+  color: var(--fir);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.page h1,
+.page h2,
+.page h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 1.06;
+  margin: 0;
+}
+.page h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4rem);
+  letter-spacing: -0.03em;
+}
+.page h2 {
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.02em;
+}
+.page h3 {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.page p {
+  margin: 0;
+}
+.page ul,
+.page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.page a:hover {
+  background: var(--lf);
+}
+.page :focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 3px;
+}
+.page code {
+  font-family: var(--mono);
+}
+
+/* ---------- Top bar ---------- */
+.topbar {
+  background: var(--n1);
+  border-bottom: 2px solid var(--fir);
+}
+.topbarIn {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.logo {
+  height: 44px;
+  width: auto;
+  display: block;
+}
+.spacer {
+  flex: 1;
+}
+.caption {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+/* ---------- Layout ---------- */
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.card {
+  background: var(--n1);
+  border-radius: var(--r);
+  padding: 40px 44px;
+}
+.sectionHead {
+  max-width: 62ch;
+  margin-bottom: 28px;
+}
+.sectionHead p {
+  margin-top: 10px;
+  font-size: 1.1rem;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  background: var(--lf);
+  border-radius: var(--r);
+  padding: 56px 56px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-bottom: 18px;
+}
+.lede {
+  font-size: 1.25rem;
+  max-width: 40ch;
+  margin-top: 20px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+.button {
+  font: 700 1rem/1.2 var(--body);
+  color: var(--fir);
+  background: var(--n1);
+  border: 2px solid var(--fir);
+  border-radius: 999px;
+  padding: 13px 26px;
+  cursor: pointer;
+}
+.buttonPrimary {
+  background: var(--fir);
+  color: var(--lf);
+}
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.chip {
+  border: 2px solid var(--fir);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--n1);
+}
+.chipSoon {
+  background: var(--fir);
+  color: var(--lf);
+}
+
+/* ---------- Folder tree (dark panel) ---------- */
+.tree {
+  background: var(--fir);
+  color: var(--n1);
+  border-radius: var(--r);
+  padding: 28px 30px;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+.treeTitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lf);
+  margin-bottom: 14px;
+}
+.tree pre {
+  margin: 0;
+  white-space: pre;
+  overflow-x: auto;
+  font: inherit;
+}
+.tree .hl {
+  color: var(--lf);
+  font-weight: 600;
+}
+.tree .dim {
+  color: var(--blue);
+}
+
+/* ---------- Idea cards ---------- */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.idea {
+  border-radius: var(--r-sm);
+  padding: 26px 28px;
+  background: var(--n2);
+  border: 2px solid var(--fir);
+}
+.idea h3 {
+  margin-bottom: 8px;
+}
+.ideaAlt {
+  background: var(--blue);
+}
+
+/* ---------- Job cards ---------- */
+.jobs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 20px;
+}
+/* Five cards: three on the first row, two wider ones on the second. */
+.job {
+  grid-column: span 2;
+}
+.job:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.job {
+  background: var(--n2);
+  border-radius: var(--r-sm);
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--lf);
+  border: 2px solid var(--fir);
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+}
+.icon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--fir);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Steps ---------- */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.step {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.num {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--lf);
+  border: 2px solid var(--fir);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+.stepBody h3 {
+  margin: 4px 0 4px;
+}
+.codeBox {
+  margin-top: 12px;
+  border: 2px solid var(--fir);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--n2);
+}
+.codeLabel {
+  padding: 7px 16px;
+  border-bottom: 2px solid var(--fir);
+  background: var(--n3);
+  font: 600 0.78rem/1.3 var(--mono);
+  letter-spacing: 0.03em;
+}
+.codeBox pre {
+  margin: 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+}
+.codeBox code {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+/* ---------- Good to know ---------- */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.note {
+  background: var(--blue);
+  border: 2px solid var(--fir);
+  border-radius: var(--r-sm);
+  padding: 20px 22px;
+}
+.note b {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* ---------- Closing band ---------- */
+.cta {
+  background: var(--fir);
+  color: var(--n1);
+  border-radius: var(--r);
+  padding: 44px 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.cta p {
+  margin-top: 8px;
+  max-width: 52ch;
+}
+.page .ctaLink {
+  display: inline-block;
+  font: 700 1rem/1.2 var(--body);
+  color: var(--fir);
+  background: var(--lf);
+  border: 2px solid var(--lf);
+  border-radius: 999px;
+  padding: 13px 26px;
+  text-decoration: none;
+}
+.page .ctaLink:hover {
+  background: var(--n1);
+}
+.foot {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  padding: 8px 24px 32px;
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 36px 28px;
+    gap: 32px;
+  }
+  .card {
+    padding: 28px 24px;
+  }
+  .two,
+  .jobs,
+  .notes {
+    grid-template-columns: 1fr;
+  }
+  .job,
+  .job:nth-child(n + 4) {
+    grid-column: auto;
+  }
+  .cta {
+    padding: 32px 28px;
+  }
+}
