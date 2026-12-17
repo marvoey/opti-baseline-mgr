@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@optiaxiom/react": "^3.8.2",
+    "@optimizely/cms-cli": "^3.1.0",
+    "@optimizely/cms-sdk": "^3.1.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
