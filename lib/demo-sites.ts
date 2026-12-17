@@ -48,6 +48,8 @@ export type DemoLiveState = {
   managed: boolean;
   /** Started here, but not answering yet. */
   starting: boolean;
+  /** Stop was pressed and the process hasn't finished exiting. */
+  stopping: boolean;
   /** Started here and then ended by itself. */
   crashed: boolean;
   output: string;
@@ -60,10 +62,12 @@ export async function demoLiveStates(): Promise<Record<string, DemoLiveState>> {
   for (const demo of demos) {
     const site = sites.get(demo.branch);
     const managed = site?.state === "running";
+    const stopping = managed && !!site?.stopRequested;
     out[demo.branch] = {
       running: demo.running,
       managed,
-      starting: managed && !demo.running,
+      starting: managed && !stopping && !demo.running,
+      stopping,
       crashed: site?.state === "failed",
       output: site ? clean(site.rawOutput, site.secrets).slice(-VIEW_OUTPUT) : "",
     };

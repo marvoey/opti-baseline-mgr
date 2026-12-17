@@ -56,11 +56,12 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
   const running = live ? live.running : demo.running;
   const managed = !!live?.managed;
   const starting = !!live?.starting;
+  const stopping = !!live?.stopping;
   const crashed = !!live?.crashed && !running;
   const canStart = !demo.broken && !!demo.port && demo.branch !== "(no branch)";
 
-  const status = demo.broken ? "Folder missing" : starting ? "Starting…" : running ? "Running" : "Stopped";
-  const statusClass = demo.broken ? s.stateBroken : running ? s.stateRunning : s.stateStopped;
+  const status = demo.broken ? "Folder missing" : stopping ? "Stopping…" : starting ? "Starting…" : running ? "Running" : "Stopped";
+  const statusClass = demo.broken ? s.stateBroken : running && !stopping ? s.stateRunning : s.stateStopped;
 
   const act = (action: typeof startDemoSiteAction) =>
     startTransition(async () => {
@@ -98,14 +99,14 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
       </dl>
 
       <div className={s.demoLinks}>
-        {running && demo.port && (
+        {running && !stopping && demo.port && (
           <a className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} href={`http://localhost:${demo.port}`} target="_blank" rel="noopener noreferrer">
             Open site
           </a>
         )}
         {canStart && (managed || starting) && (
-          <button type="button" className={`${s.button} ${s.linkButton}`} disabled={pending} onClick={() => act(stopDemoSiteAction)}>
-            {starting ? "Cancel" : "Stop"}
+          <button type="button" className={`${s.button} ${s.linkButton}`} disabled={pending || stopping} onClick={() => act(stopDemoSiteAction)}>
+            {stopping ? "Stopping…" : starting ? "Cancel" : "Stop"}
           </button>
         )}
         {canStart && !managed && !running && (
@@ -126,7 +127,7 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
       </div>
 
       {demo.broken && <p className={s.demoNote}>Git can&apos;t find this folder.</p>}
-      {running && !managed && <p className={s.demoNote}>Started outside the manager, so it can only be stopped where it was started.</p>}
+      {running && !managed && !stopping && <p className={s.demoNote}>Started outside the manager, so it can only be stopped where it was started.</p>}
       {starting && <p className={s.demoNote}>Starting. The first page can take up to a minute.</p>}
       {crashed && <p className={s.demoNote}>The website stopped on its own. Open the output to see why, then start it again.</p>}
       {message && (
