@@ -1,3 +1,11 @@
+# Project rules
+
+## Package manager
+
+- Always use **yarn**. Never use npm or pnpm.
+- Install with `yarn add <pkg>` (or `yarn add -D <pkg>`), run scripts with `yarn <script>` (for example `yarn dev`, `yarn build`, `yarn lint`).
+- `yarn.lock` is the only lockfile. Do not create or commit `package-lock.json` or `pnpm-lock.yaml`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
