@@ -1,5 +1,6 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import BaseRepoStatus, { BaseRepoChecking } from "./_components/BaseRepoStatus";
 import s from "./home.module.css";
 
 const SETUP_GUIDE_URL = "https://setup-guide.optimoey.com/setup-guide";
@@ -119,6 +120,11 @@ export default function Home() {
       </header>
 
       <main className={s.wrap}>
+        {/* First thing the app does: check the base code */}
+        <Suspense fallback={<BaseRepoChecking />}>
+          <BaseRepoStatus />
+        </Suspense>
+
         {/* Hero */}
         <section className={s.hero}>
           <div>

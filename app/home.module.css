@@ -383,6 +383,146 @@
   padding: 8px 24px 32px;
 }
 
+/* ---------- Base code check ---------- */
+.status {
+  background: var(--n1);
+  border: 2px solid var(--fir);
+  border-radius: var(--r);
+  padding: 32px 36px;
+}
+.statusOk {
+  border-color: transparent;
+  padding: 18px 28px;
+}
+.statusSummary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.statusSummary::-webkit-details-marker {
+  display: none;
+}
+.statusPathInline {
+  display: block;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.statusPathInline code {
+  font-size: 0.95em;
+}
+.statusToggle {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.statusOk[open] .statusToggle::after {
+  content: " (hide)";
+}
+.statusHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.statusTitle {
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+}
+.page .statusPath {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.statusPath code {
+  background: var(--n2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.1em 0.4em;
+}
+.statusAction {
+  flex: none;
+}
+.cloneForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 34ch;
+}
+.cloneNote {
+  font-size: 0.9rem;
+}
+.page .checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 22px;
+}
+.checkRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--n2);
+}
+.checkRow p {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--fir);
+  display: grid;
+  place-items: center;
+}
+.mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--fir);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark_pass {
+  background: var(--lf);
+}
+.mark_warn {
+  background: var(--blue);
+}
+.mark_fail {
+  background: var(--fir);
+}
+.mark_fail svg {
+  stroke: var(--n1);
+}
+.page .statusFoot {
+  margin-top: 18px;
+  font-size: 0.9rem;
+}
+.statusFoot code {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 900px) {
   .hero {
@@ -404,5 +544,8 @@
   }
   .cta {
     padding: 32px 28px;
+  }
+  .status {
+    padding: 24px 20px;
   }
 }
