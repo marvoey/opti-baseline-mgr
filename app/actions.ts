@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { cloneBaseRepo, saveEnvValues, updateEnvValues, type CloneResult, type EnvFormResult } from "@/lib/base-repo";
 import { ENV_FIELDS } from "@/lib/env-fields";
 import { validateDemo, type DemoErrors } from "@/lib/demo-fields";
+import { updateDemoEnvValues, type EnvEditResult } from "@/lib/demo-env";
+import { getDemo } from "@/lib/demos";
 import { startDemoSite, stopDemoSite } from "@/lib/demo-sites";
 import { isJobKind, startJob, stopJob } from "@/lib/jobs";
 import { isLocalRequest } from "@/lib/local-request";
@@ -108,4 +110,23 @@ export async function startDemoSiteAction(branch: string): Promise<{ ok: boolean
 export async function stopDemoSiteAction(branch: string): Promise<{ ok: boolean; message: string }> {
   if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
   return stopDemoSite(branch);
+}
+
+/**
+ * Changes settings that are already in a demo's .env. The demo is named by its branch and its folder comes
+ * from git; `changes` holds only the settings that were edited. Everything is checked again on the server,
+ * and the values (secrets included) are never logged or sent back.
+ */
+export async function updateDemoEnvAction(branch: string, changes: Record<string, unknown>): Promise<EnvEditResult> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  const demo = typeof branch === "string" ? await getDemo(branch) : null;
+  if (!demo || demo.broken) return { ok: false, message: "That demo wasn't found. Refresh the page." };
+  if (typeof changes !== "object" || changes === null || Array.isArray(changes)) return { ok: false, message: "Nothing to change." };
+
+  console.info("[demo-env] update requested"); // never the demo's name or any value
+  const result = await updateDemoEnvValues(demo.path, changes);
+  console.info(`[demo-env] update ${result.ok ? "finished" : "failed"}`);
+
+  revalidatePath("/", "layout");
+  return result;
 }

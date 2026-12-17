@@ -678,26 +678,164 @@
 .dashHead {
   background: var(--lf);
   border-radius: var(--r);
-  padding: 40px 48px;
+  padding: 18px 32px;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
 }
-.dashHead .lede {
-  margin-top: 12px;
-  font-size: 1.1rem;
-  max-width: 60ch;
+.dashHead h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  line-height: 1.1;
 }
-.dashHead .lede code {
-  overflow-wrap: anywhere;
+.dashCount {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--fir);
+  color: var(--lf);
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 .dashActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+.viewToggle {
+  display: flex;
+  width: fit-content;
+  margin-right: 4px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--n1);
+}
+.viewButton {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fir);
+  cursor: pointer;
+}
+.viewButton:hover {
+  background: var(--n3);
+}
+.viewButton[aria-pressed="true"] {
+  background: var(--fir);
+  color: var(--lf);
+}
+.viewButton:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 2px;
+}
+.envPre {
+  margin: 16px 0 12px;
+  padding: 18px 20px;
+  background: var(--n2);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  max-height: 480px;
+  overflow: auto;
+  white-space: pre;
+}
+.envPreModal {
+  margin: 0;
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+}
+.envDialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  margin: auto;
+  padding: 24px 28px;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--n1);
+  color: var(--fir);
+}
+.envDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.envDialog::backdrop {
+  background: rgba(8, 37, 26, 0.55);
+}
+.envDialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.envDialogHead h2 {
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+.envEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+}
+.envEditFields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 6px;
+}
+.envKey {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.demoTableWrap {
+  background: var(--n1);
+  border-radius: var(--r);
+  padding: 12px 20px;
+  overflow-x: auto;
+}
+.demoTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.demoTable th,
+.demoTable td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.demoTable thead th {
+  font-weight: 700;
+  border-bottom: 2px solid var(--fir);
+}
+.demoTable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.demoTable tbody th {
+  font-weight: 700;
+}
+.muted {
+  opacity: 0.65;
 }
 .demoGrid {
   display: grid;
@@ -795,7 +933,7 @@
     grid-template-columns: 1fr;
   }
   .dashHead {
-    padding: 28px 24px;
+    padding: 16px 20px;
   }
   .job,
   .job:nth-child(n + 4) {

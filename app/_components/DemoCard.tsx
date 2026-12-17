@@ -1,79 +1,20 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
-import { startDemoSiteAction, stopDemoSiteAction } from "../actions";
+import Link from "next/link";
+import { demoHref } from "@/lib/demo-href";
 import type { Demo } from "@/lib/demos";
-import type { DemoLiveState } from "@/lib/demo-sites";
+import { shortUrl, useDemoControls } from "./DemoLive";
 import { Log } from "./JobParts";
 import s from "../home.module.css";
 
-type Live = Record<string, DemoLiveState>;
-
-/** Live state of every demo's website. One shared poll for the whole dashboard, every few seconds while the tab is visible. */
-const listeners = new Set<() => void>();
-let timer: ReturnType<typeof setInterval> | undefined;
-let latest: Live | null = null;
-
-async function poll() {
-  if (document.visibilityState !== "visible") return;
-  try {
-    const response = await fetch("/api/demos", { cache: "no-store" });
-    if (!response.ok) return;
-    latest = ((await response.json()) as { demos: Live }).demos;
-    for (const listener of listeners) listener();
-  } catch {
-    // the next poll will try again
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    void poll();
-    timer = setInterval(() => void poll(), 3000);
-  }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && timer) {
-      clearInterval(timer);
-      timer = undefined;
-    }
-  };
-}
-
-const useLive = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => latest,
-    () => null,
-  );
-
 export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cmsUrl: string | null; vscodeHref: string }) {
-  const live = useLive()?.[demo.branch];
-  const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
-
-  const running = live ? live.running : demo.running;
-  const managed = !!live?.managed;
-  const starting = !!live?.starting;
-  const stopping = !!live?.stopping;
-  const crashed = !!live?.crashed && !running;
-  const canStart = !demo.broken && !!demo.port && demo.branch !== "(no branch)";
-
-  const status = demo.broken ? "Folder missing" : stopping ? "Stopping…" : starting ? "Starting…" : running ? "Running" : "Stopped";
-  const statusClass = demo.broken ? s.stateBroken : running && !stopping ? s.stateRunning : s.stateStopped;
-
-  const act = (action: typeof startDemoSiteAction) =>
-    startTransition(async () => {
-      const result = await action(demo.branch);
-      setMessage(result.ok ? null : result.message);
-      await poll(); // show the new state now rather than at the next poll
-    });
+  const { live, pending, message, running, managed, starting, stopping, crashed, canStart, status, localUrl, tone, start, stop } = useDemoControls(demo);
+  const statusClass = tone === "broken" ? s.stateBroken : tone === "running" ? s.stateRunning : s.stateStopped;
 
   return (
     <li className={s.demoCard}>
       <div className={s.demoTop}>
-        <h3>{demo.name}</h3>
+        <h3>{demo.branch === "(no branch)" ? demo.name : <Link href={demoHref(demo.branch)}>{demo.name}</Link>}</h3>
         <span className={`${s.chip} ${statusClass}`} role="status">
           {status}
         </span>
@@ -90,6 +31,26 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
           <dt>Port</dt>
           <dd>{demo.port ? <code>{demo.port}</code> : "Not set"}</dd>
         </div>
+        {localUrl && (
+          <div>
+            <dt>Local</dt>
+            <dd>
+              <a href={localUrl} target="_blank" rel="noopener noreferrer">
+                {shortUrl(localUrl)}
+              </a>
+            </dd>
+          </div>
+        )}
+        {demo.deployedUrl && (
+          <div>
+            <dt>Deployed</dt>
+            <dd>
+              <a href={demo.deployedUrl} target="_blank" rel="noopener noreferrer">
+                {shortUrl(demo.deployedUrl)}
+              </a>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Folder</dt>
           <dd>
@@ -105,12 +66,12 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
           </a>
         )}
         {canStart && (managed || starting) && (
-          <button type="button" className={`${s.button} ${s.linkButton}`} disabled={pending || stopping} onClick={() => act(stopDemoSiteAction)}>
+          <button type="button" className={`${s.button} ${s.linkButton}`} disabled={pending || stopping} onClick={() => stop()}>
             {stopping ? "Stopping…" : starting ? "Cancel" : "Stop"}
           </button>
         )}
         {canStart && !managed && !running && (
-          <button type="button" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} disabled={pending} onClick={() => act(startDemoSiteAction)}>
+          <button type="button" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} disabled={pending} onClick={() => start()}>
             {pending ? "Starting…" : "Start"}
           </button>
         )}

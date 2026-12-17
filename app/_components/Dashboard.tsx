@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { baseCodePath } from "@/lib/base-repo";
 import { listDemos } from "@/lib/demos";
 import { readEnvPublicValues } from "@/lib/base-repo";
 import { checkEnvValue } from "@/lib/env-fields";
 import s from "../home.module.css";
-import DemoCard from "./DemoCard";
+import DemoViews from "./DemoViews";
 import RefreshButton from "./RefreshButton";
+import ViewToggle from "./ViewToggle";
 
 /** VS Code opens a folder from a link. Under WSL it has to go through the remote extension. */
 function vscodeLink(folder: string): string {
@@ -24,15 +24,11 @@ export default async function Dashboard() {
   return (
     <>
       <section className={s.dashHead}>
-        <div>
-          <div className={s.eyebrow}>Demo Manager</div>
-          <h1>Your demos</h1>
-          <p className={s.lede}>
-            {demos.length === 0 ? "No demos yet." : `${demos.length} ${demos.length === 1 ? "demo" : "demos"}`} Each one is a branch of the base
-            code in <code>{baseCodePath()}</code>, with its own folder and port.
-          </p>
-        </div>
+        <h1>
+          Your demos <span className={s.dashCount}>{demos.length}</span>
+        </h1>
         <div className={s.dashActions}>
+          {demos.length > 0 && <ViewToggle />}
           <Link href="/demos/new" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`}>
             Create a demo
           </Link>
@@ -53,11 +49,7 @@ export default async function Dashboard() {
           </div>
         </section>
       ) : (
-        <ul className={s.demoGrid}>
-          {demos.map((demo) => (
-            <DemoCard key={demo.path} demo={demo} cmsUrl={cmsUrl} vscodeHref={vscodeLink(demo.path)} />
-          ))}
-        </ul>
+        <DemoViews items={demos.map((demo) => ({ demo, vscodeHref: vscodeLink(demo.path) }))} cmsUrl={cmsUrl} />
       )}
 
       <p className={s.dashFoot}>

@@ -1,8 +1,9 @@
 /**
  * The base code check.
  *
- * The manager needs one clean clone of the opti-baseline repo, kept in a folder named
- * `000-base-code` next to this app. Every demo is a git worktree of that clone.
+ * The manager needs one clean clone of the opti-baseline repo. It is expected in a folder named
+ * `000-base-code` next to this app; if that folder isn't a clone of opti-baseline, the folders
+ * beside the app are searched for one (see `findBaseCode`). Every demo is a git worktree of that clone.
  *
  * Server-only (it runs git and reads the disk). Nothing here takes input from a request:
  * the repo address, the folder and the branch are fixed constants, git runs without a
@@ -10,6 +11,7 @@
  */
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { lstat, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -31,7 +33,7 @@ export type CheckState = "pass" | "fail" | "warn";
 export type Check = { id: string; label: string; state: CheckState; detail: string };
 export type BaseRepoStatus = {
   ok: boolean;
-  /** The folder that the app expects the base code to be in. */
+  /** The folder the base code is in (or, if it isn't found, where it will be cloned to). */
   path: string;
   /** True when the folder is missing or empty, so cloning into it is safe. */
   canClone: boolean;
@@ -56,9 +58,125 @@ export type EnvStatus = {
   checks: Check[];
 };
 
-/** The expected folder: `000-base-code` next to the folder this app runs from. */
-export function baseCodePath(): string {
+/** The default folder: `000-base-code` next to the folder this app runs from. Where a new clone goes. */
+export function defaultBaseCodePath(): string {
   return path.resolve(process.cwd(), "..", BASE_REPO.folder);
+}
+
+// ───────────────────────── Finding the base code ─────────────────────────
+
+const MAX_SEARCH_DEPTH = 4; // folders below the search root
+const MAX_SEARCH_DIRS = 2_000; // folders looked at in one search, so a huge disk can't stall a page
+const MAX_GIT_CONFIG_BYTES = 64 * 1024;
+
+/** The `url` of `[remote "origin"]` in a repo's own `.git/config`, read as plain text. No git process is started. */
+function readOriginUrl(gitDir: string): string | null {
+  try {
+    const file = path.join(gitDir, "config");
+    if (!lstatSync(file).isFile() || lstatSync(file).size > MAX_GIT_CONFIG_BYTES) return null;
+    let inOrigin = false;
+    for (const raw of readFileSync(file, "utf8").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith("[")) {
+        inOrigin = /^\[remote\s+"origin"\]$/i.test(line);
+      } else if (inOrigin) {
+        const match = /^url\s*=\s*(.+)$/i.exec(line);
+        if (match) return match[1].trim();
+      }
+    }
+  } catch {
+    // unreadable: not a candidate
+  }
+  return null;
+}
+
+/**
+ * True for a full clone of opti-baseline. `.git` must be a real folder, so a worktree (a demo, where `.git`
+ * is a file) never counts, and lstat means a symlink can't stand in for it.
+ */
+function isBaseClone(dir: string): boolean {
+  try {
+    const dotGit = path.join(dir, ".git");
+    if (!lstatSync(dotGit).isDirectory()) return false;
+    const origin = readOriginUrl(dotGit);
+    return origin !== null && normalizeRemote(origin) === BASE_REPO.slug;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Looks for the base code clone: first at `<root>/000-base-code`, then in every folder and sub-folder
+ * under `root` (shallowest first, A to Z within a level). Returns its path, or null if there isn't one.
+ *
+ * The search only ever reads folder names and `.git/config` files. It never follows symlinks, skips
+ * hidden folders and `node_modules`, doesn't look inside any other git repo (so demos and other projects
+ * are skipped whole), and stops after a fixed depth and number of folders.
+ */
+export function findBaseCode(root: string): string | null {
+  const preferred = path.join(root, BASE_REPO.folder);
+  if (isBaseClone(preferred)) return preferred;
+
+  let level = [root];
+  let looked = 0;
+  for (let depth = 0; depth <= MAX_SEARCH_DEPTH && level.length > 0; depth++) {
+    const next: string[] = [];
+    for (const dir of level) {
+      if (++looked > MAX_SEARCH_DIRS) return null;
+      if (depth > 0 && isBaseClone(dir)) return dir;
+
+      let children: string[];
+      try {
+        // withFileTypes reports a symlink as a link, not a folder, so isDirectory() skips them.
+        children = readdirSync(dir, { withFileTypes: true })
+          .filter((e) => e.isDirectory() && !e.name.startsWith(".") && e.name !== "node_modules")
+          .map((e) => e.name)
+          .sort();
+      } catch {
+        continue; // no permission, or it vanished
+      }
+      for (const name of children) {
+        const child = path.join(dir, name);
+        // A folder that is some other git repo is not searched inside.
+        if (!hasGitEntry(child)) next.push(child);
+        else if (isBaseClone(child)) return child;
+      }
+    }
+    level = next;
+  }
+  return null;
+}
+
+function hasGitEntry(dir: string): boolean {
+  try {
+    lstatSync(path.join(dir, ".git"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Remember the answer so a page that asks several times doesn't search the disk each time.
+// A found clone is re-checked on every call (cheap); "not found" is only remembered briefly.
+const NOT_FOUND_MS = 5_000;
+let remembered: { root: string; found: string | null; at: number } | null = null;
+
+/**
+ * Where the base code is: `000-base-code` next to this app if it's there, otherwise the clone found
+ * by searching the folders beside the app. If there is none, the default folder, which is where a new clone goes.
+ */
+export function baseCodePath(): string {
+  const root = path.resolve(process.cwd(), "..");
+  const preferred = path.join(root, BASE_REPO.folder);
+  if (remembered?.root === root) {
+    const { found, at } = remembered;
+    // A remembered clone is still good if it's still a clone and nothing at the preferred spot has replaced it.
+    const stillGood = found !== null ? isBaseClone(found) && (found === preferred || !isBaseClone(preferred)) : Date.now() - at < NOT_FOUND_MS;
+    if (stillGood) return found ?? defaultBaseCodePath();
+  }
+  const found = findBaseCode(root);
+  remembered = { root, found, at: Date.now() };
+  return found ?? defaultBaseCodePath();
 }
 
 // Never prompt for credentials (the repo is public), never wait on a lock, and don't let a
@@ -125,7 +243,7 @@ export async function getBaseRepoStatus(dir: string = baseCodePath()): Promise<B
     if (!info.isDirectory()) {
       checks.push({
         id: "folder",
-        label: `Folder ${BASE_REPO.folder} exists`,
+        label: "The base code folder exists",
         state: "fail",
         detail: `There's a file named ${BASE_REPO.folder} where the folder should be. Rename or move it, then refresh.`,
       });
@@ -136,7 +254,7 @@ export async function getBaseRepoStatus(dir: string = baseCodePath()): Promise<B
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       checks.push({
         id: "folder",
-        label: `Folder ${BASE_REPO.folder} exists`,
+        label: "The base code folder exists",
         state: "fail",
         detail: "The folder couldn't be read. Check that you have permission to open it, then refresh.",
       });
@@ -147,13 +265,16 @@ export async function getBaseRepoStatus(dir: string = baseCodePath()): Promise<B
   if (entries === null || entries.length === 0) {
     checks.push({
       id: "folder",
-      label: `Folder ${BASE_REPO.folder} exists`,
+      label: "The base code folder exists",
       state: "fail",
-      detail: entries === null ? "No folder with this name was found next to the manager." : "The folder exists but it's empty.",
+      detail:
+        entries === null
+          ? `No clone of opti-baseline was found in ${BASE_REPO.folder} next to the manager, or in any folder beside it.`
+          : "The folder exists but it's empty.",
     });
     return summarize(checks, true, dir);
   }
-  checks.push({ id: "folder", label: `Folder ${BASE_REPO.folder} exists`, state: "pass", detail: "Found next to the manager, where it belongs." });
+  checks.push({ id: "folder", label: "The base code folder exists", state: "pass", detail: path.basename(dir) === BASE_REPO.folder ? "Found next to the manager, where it belongs." : `Found in ${dir}.` });
 
   // 2. Is it a main clone? Look for .git in this very folder, so a git repo further up the tree can't fool the check.
   let dotGit: "dir" | "file" | "none" = "none";
@@ -416,7 +537,7 @@ export function applyEnvValues(template: string, values: Partial<EnvValues>): st
 }
 
 /** Writes a private temporary file next to .env, then swaps it in, so .env is never half written. */
-async function replaceEnvFile(dir: string, content: string): Promise<void> {
+export async function replaceEnvFile(dir: string, content: string): Promise<void> {
   const envPath = path.join(dir, ENV_FILE);
   const temp = path.join(dir, `.env.tmp-${randomBytes(6).toString("hex")}`);
   try {

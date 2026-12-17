@@ -1,5 +1,6 @@
 /**
  * Starts and stops the demo websites (`yarn dev` inside a demo's own folder) and keeps their output.
+ * If the demo's packages aren't installed yet, Start runs `yarn install` first, then `yarn dev`.
  *
  * Safety, in the same spirit as jobs.ts:
  *  - The page only ever names a demo by its branch. The folder comes from git's own list of worktrees,
@@ -19,6 +20,7 @@ import { clean, cleanEnv, killGroup } from "./jobs";
 const MAX_RUNNING = 4;
 const MAX_OUTPUT = 100_000;
 const VIEW_OUTPUT = 20_000;
+const INSTALL_TIMEOUT_MS = 15 * 60_000; // same allowance as the base code's install step
 
 type Site = {
   state: "running" | "failed" | "stopped";
@@ -26,6 +28,8 @@ type Site = {
   endedAt?: number;
   rawOutput: string;
   child?: ChildProcess;
+  /** Which command is going: the package install that comes first when needed, then the website. */
+  phase: "installing" | "dev";
   stopRequested?: boolean;
   secrets: string[];
 };
@@ -48,6 +52,8 @@ export type DemoLiveState = {
   managed: boolean;
   /** Started here, but not answering yet. */
   starting: boolean;
+  /** Part of starting: the packages are being installed before the website starts. */
+  installing: boolean;
   /** Stop was pressed and the process hasn't finished exiting. */
   stopping: boolean;
   /** Started here and then ended by itself. */
@@ -67,6 +73,7 @@ export async function demoLiveStates(): Promise<Record<string, DemoLiveState>> {
       running: demo.running,
       managed,
       starting: managed && !stopping && !demo.running,
+      installing: managed && !stopping && site?.phase === "installing",
       stopping,
       crashed: site?.state === "failed",
       output: site ? clean(site.rawOutput, site.secrets).slice(-VIEW_OUTPUT) : "",
@@ -88,6 +95,48 @@ async function isRegularFile(file: string): Promise<boolean> {
   }
 }
 
+/**
+ * Runs the current phase's command: `yarn install`, or `yarn dev`. When the install finishes cleanly
+ * the website is started right after it, in the same folder. No shell, fixed commands.
+ */
+function runPhase(site: Site, cwd: string) {
+  const args = site.phase === "installing" ? ["install"] : ["dev"];
+  // detached gives it its own process group so Stop can end all of it.
+  const child = spawn("yarn", args, { cwd, env: cleanEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  site.child = child;
+  const append = (chunk: Buffer) => {
+    site.rawOutput = (site.rawOutput + chunk.toString("utf8")).slice(-MAX_OUTPUT);
+  };
+  child.stdout?.on("data", append);
+  child.stderr?.on("data", append);
+  const timer =
+    site.phase === "installing"
+      ? setTimeout(() => {
+          site.rawOutput += "\nThe install took too long and was stopped.\n";
+          killGroup(child, "SIGKILL");
+        }, INSTALL_TIMEOUT_MS)
+      : undefined;
+  timer?.unref();
+  child.once("error", (error) => {
+    clearTimeout(timer);
+    site.state = "failed";
+    site.endedAt = Date.now();
+    site.rawOutput += (error as NodeJS.ErrnoException).code === "ENOENT" ? "\nYarn wasn't found on this computer.\n" : "\nThe command couldn't be started.\n";
+  });
+  child.once("close", (code) => {
+    clearTimeout(timer);
+    if (site.state !== "running") return;
+    if (site.phase === "installing" && code === 0 && !site.stopRequested) {
+      site.phase = "dev";
+      site.rawOutput += "\n— Packages installed. Starting the website —\n";
+      runPhase(site, cwd);
+      return;
+    }
+    site.endedAt = Date.now();
+    site.state = site.stopRequested ? "stopped" : "failed";
+  });
+}
+
 export async function startDemoSite(branch: unknown): Promise<{ ok: boolean; message: string }> {
   const demo = await findDemo(branch);
   if (!demo) return { ok: false, message: "That demo wasn't found. Refresh the page." };
@@ -101,41 +150,26 @@ export async function startDemoSite(branch: unknown): Promise<{ ok: boolean; mes
   }
 
   if (!(await isRegularFile(path.join(demo.path, ".env")))) return { ok: false, message: "This demo has no settings file (.env)." };
-  try {
-    await stat(path.join(demo.path, "node_modules", "next", "package.json"));
-  } catch {
-    return { ok: false, message: "This demo's packages aren't installed. Run yarn install in its folder first." };
-  }
+  // Packages missing? Then Start installs them first (`yarn install`), and the website follows by itself.
+  const needsInstall = !(await stat(path.join(demo.path, "node_modules", "next", "package.json")).then((i) => i.isFile(), () => false));
 
   const site: Site = {
     state: "running",
     startedAt: Date.now(),
     rawOutput: "",
+    phase: needsInstall ? "installing" : "dev",
     secrets: await readEnvSecrets(demo.path, ["ADMIN_PASSWORD", "MARK_TOOLS_TOKEN"]),
   };
   sites.set(demo.branch, site);
-
-  // No shell, fixed command. detached gives it its own process group so Stop can end all of it.
-  const child = spawn("yarn", ["dev"], { cwd: demo.path, env: cleanEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-  site.child = child;
-  const append = (chunk: Buffer) => {
-    site.rawOutput = (site.rawOutput + chunk.toString("utf8")).slice(-MAX_OUTPUT);
-  };
-  child.stdout?.on("data", append);
-  child.stderr?.on("data", append);
-  child.once("error", (error) => {
-    site.state = "failed";
-    site.endedAt = Date.now();
-    site.rawOutput += (error as NodeJS.ErrnoException).code === "ENOENT" ? "\nYarn wasn't found on this computer.\n" : "\nThe command couldn't be started.\n";
-  });
-  child.once("close", () => {
-    if (site.state !== "running") return;
-    site.endedAt = Date.now();
-    site.state = site.stopRequested ? "stopped" : "failed";
-  });
+  runPhase(site, demo.path);
 
   console.info("[demo-sites] start requested"); // never the demo's name: it can identify a customer
-  return { ok: true, message: "Starting. The first page can take up to a minute to appear." };
+  return {
+    ok: true,
+    message: needsInstall
+      ? "The packages aren't installed yet, so they're being installed first. The website starts by itself afterwards."
+      : "Starting. The first page can take up to a minute to appear.",
+  };
 }
 
 export async function stopDemoSite(branch: unknown): Promise<{ ok: boolean; message: string }> {
