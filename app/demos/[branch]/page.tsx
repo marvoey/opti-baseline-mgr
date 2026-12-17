@@ -8,6 +8,7 @@ import { getCmsApplication, getCmsAssetFolder, type CmsFailure } from "@/lib/dem
 import { readDemoEnvForEdit } from "@/lib/demo-env";
 import { getDemo, readDemoEnvForDisplay } from "@/lib/demos";
 import EnvEditModal from "../../_components/EnvEditModal";
+import RemoveDemoModal from "../../_components/RemoveDemoModal";
 import TextModal from "../../_components/TextModal";
 import SiteShell from "../../_components/SiteShell";
 import s from "../../home.module.css";
@@ -38,6 +39,12 @@ async function AssetFolderCard({ demo }: { demo: Demo }) {
           <p>
             <strong>{result.name ?? "Name not available"}</strong>
           </p>
+          {result.builtIn && (
+            <p className={s.demoNote}>
+              This is one of the CMS&apos;s built-in folders, shared by every demo, not a folder of this demo&apos;s own. Set ASSET_BASE_FOLDER_ID to this demo&apos;s
+              folder to keep its assets apart.
+            </p>
+          )}
           <dl className={s.cmsFacts}>
             <div>
               <dt>Key</dt>
@@ -291,6 +298,13 @@ async function DemoContent({ params }: { params: PageProps<"/demos/[branch]">["p
         >
           <AssetFolderCard demo={demo} />
         </Suspense>
+        <section className={s.card}>
+          <h2>Remove this demo</h2>
+          <p>Delete its local folder and git branch and, if you choose, its CMS application, start page and asset folder.</p>
+          <div className={s.demoLinks}>
+            <RemoveDemoModal branch={demo.branch} name={demo.name} />
+          </div>
+        </section>
       </div>
     </>
   );

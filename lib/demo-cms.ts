@@ -45,6 +45,8 @@ export type CmsAssetFolderResult =
       state: "ok";
       key: string;
       name: string | null;
+      /** True when the .env points at one of the CMS's own built-in folders (such as For All Applications), not a folder of the demo's own. */
+      builtIn: boolean;
       parent: { key: string; name: string | null } | null;
       created: string | null;
       lastModified: string | null;
@@ -64,7 +66,7 @@ export function applicationKeyFor(branch: string): string {
   return branch.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-async function readSettings(dir: string, keys: string[]): Promise<Record<string, string>> {
+export async function readDemoSettings(dir: string, keys: string[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   try {
     const file = path.join(dir, ".env");
@@ -96,7 +98,20 @@ async function readJson(response: Response): Promise<unknown> {
   return JSON.parse(text);
 }
 
-class CmsStatusError extends Error {
+/**
+ * fetch, trying again a couple of times (with a short wait) when the CMS says "too many requests" or has a
+ * hiccup, the way the base code's own CMS client does. Only used for requests that are safe to repeat.
+ */
+async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const reply = await fetch(url, init);
+    if ((reply.status !== 429 && reply.status < 500) || attempt >= 2) return reply;
+    const wait = Number(reply.headers.get("retry-after"));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 800 * 2 ** attempt, 5_000)));
+  }
+}
+
+export class CmsStatusError extends Error {
   readonly status: number;
   constructor(status: number) {
     super("The CMS answered with an error status.");
@@ -104,19 +119,19 @@ class CmsStatusError extends Error {
   }
 }
 
-type Session = { base: string; token: string; env: Record<string, string> };
-const SETTINGS = ["OPTIMIZELY_CMS_CLIENT_ID", "OPTIMIZELY_CMS_CLIENT_SECRET", "OPTIMIZELY_CMS_API_URL", "OPTIMIZELY_CMS_URL", "ASSET_BASE_FOLDER_ID"];
+export type Session = { base: string; token: string; env: Record<string, string> };
+const SETTINGS = ["OPTIMIZELY_CMS_CLIENT_ID", "OPTIMIZELY_CMS_CLIENT_SECRET", "OPTIMIZELY_CMS_API_URL", "OPTIMIZELY_CMS_URL", "ASSET_BASE_FOLDER_ID", "HOME_PAGE_CONTENT_ID"];
 
-function failureFrom(error: unknown): CmsFailure {
+export function failureFrom(error: unknown): CmsFailure {
   if (error instanceof CmsStatusError) return error.status === 401 || error.status === 403 ? { state: "denied" } : { state: "error", reason: "unreachable" };
   // Parsing problems are "unexpected"; timeouts, refused connections and the like are "unreachable". Never the error text.
   return { state: "error", reason: error instanceof SyntaxError ? "unexpected" : "unreachable" };
 }
 
 /** Reads the demo's credentials and signs in to the CMS API. */
-async function openSession(demo: { path: string; broken: boolean }): Promise<{ session: Session } | { failure: CmsFailure }> {
+export async function openSession(demo: { path: string; broken: boolean }): Promise<{ session: Session } | { failure: CmsFailure }> {
   if (demo.broken) return { failure: { state: "error", reason: "unexpected" } };
-  const env = await readSettings(demo.path, SETTINGS);
+  const env = await readDemoSettings(demo.path, SETTINGS);
   const clientId = env.OPTIMIZELY_CMS_CLIENT_ID;
   const clientSecret = env.OPTIMIZELY_CMS_CLIENT_SECRET;
   if (!clientId || !clientSecret) return { failure: { state: "no-credentials" } };
@@ -124,7 +139,7 @@ async function openSession(demo: { path: string; broken: boolean }): Promise<{ s
   if (!base) return { failure: { state: "error", reason: "address" } };
 
   try {
-    const reply = await fetch(`${base}/oauth/token`, {
+    const reply = await fetchWithRetry(`${base}/oauth/token`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }),
@@ -143,8 +158,8 @@ async function openSession(demo: { path: string; broken: boolean }): Promise<{ s
 }
 
 /** One read-only request to the CMS API. Throws CmsStatusError for any answer that isn't a success. */
-async function cmsGet(session: Session, pathAndQuery: string): Promise<unknown> {
-  const reply = await fetch(`${session.base}${pathAndQuery}`, {
+export async function cmsGet(session: Session, pathAndQuery: string): Promise<unknown> {
+  const reply = await fetchWithRetry(`${session.base}${pathAndQuery}`, {
     headers: { authorization: `Bearer ${session.token}`, accept: "application/json" },
     cache: "no-store",
     redirect: "error",
@@ -154,13 +169,42 @@ async function cmsGet(session: Session, pathAndQuery: string): Promise<unknown> 
   return readJson(reply);
 }
 
+/**
+ * One DELETE request. Only ever used by demo-remove.ts, which has checked the key and the person's confirmation.
+ * `permanent` asks the CMS to delete for good instead of moving the item to its trash (content only).
+ * Returns "removed", or "already-gone" if the CMS says it doesn't exist. Anything else throws CmsStatusError.
+ */
+export async function cmsDelete(session: Session, pathAndQuery: string, permanent: boolean): Promise<"removed" | "already-gone"> {
+  const reply = await fetch(`${session.base}${pathAndQuery}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${session.token}`, accept: "application/json", ...(permanent ? { "cms-permanent-delete": "true" } : {}) },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(60_000), // deleting a whole site's pages can take a while
+  });
+  if (reply.status === 404) return "already-gone";
+  if (!reply.ok) throw new CmsStatusError(reply.status);
+  return "removed";
+}
+
 const text = (value: unknown, max: number) => (typeof value === "string" && value ? value.slice(0, max) : null);
 
 /**
- * An item's name lives on its versions, not on the item itself: take the published one, else the newest.
- * Null if it can't be read. `key` must already be 32 hex characters.
+ * The CMS's own built-in items. Their keys are the same on every instance and they have no versions, so the API
+ * has no name for them: these are the names the CMS editor shows.
  */
-async function nameOf(session: Session, key: string, locale?: string | null): Promise<string | null> {
+export const BUILT_IN_NAMES: Record<string, string> = {
+  "43f936c99b234ea397b261c538ad07c9": "Root",
+  e56f85d0e8334e02976a2d11fe4d598c: "For All Applications",
+};
+
+/**
+ * An item's name lives on its versions, not on the item itself: take the published one, else the newest.
+ * Built-in items have no versions, so they get the name the CMS editor shows. Null if it can't be read.
+ * `key` must already be 32 hex characters.
+ */
+export async function nameOf(session: Session, key: string, locale?: string | null): Promise<string | null> {
+  const builtIn = BUILT_IN_NAMES[key] ?? null;
   try {
     const query = new URLSearchParams({ ...(locale ? { locales: locale } : {}), pageSize: "20" });
     const versions = (await cmsGet(session, `/v1/content/${key}/versions?${query}`)) as {
@@ -168,9 +212,9 @@ async function nameOf(session: Session, key: string, locale?: string | null): Pr
     } | null;
     const items = Array.isArray(versions?.items) ? versions.items : [];
     const best = items.find((v) => v.status === "published") ?? [...items].sort((a, b) => Number(b.version) - Number(a.version))[0];
-    return text(best?.displayName, 200);
+    return text(best?.displayName, 200) ?? builtIn;
   } catch {
-    return null;
+    return builtIn;
   }
 }
 
@@ -184,7 +228,7 @@ function cmsOrigin(cmsAddress: string | undefined): string | null {
  * Where the CMS editor opens a page: the demo's own CMS address plus the page key. The address has to pass
  * the same check as when it was saved (https, an .optimizely.com host), otherwise there is no link.
  */
-function editorUrl(cmsAddress: string | undefined, pageKey: string): string | null {
+export function editorUrl(cmsAddress: string | undefined, pageKey: string): string | null {
   const origin = cmsOrigin(cmsAddress);
   return origin && /^[0-9a-f]{32}$/.test(pageKey) ? `${origin}/ui/cms#context=epi.cms.contentdata:///${pageKey}` : null;
 }
@@ -305,6 +349,7 @@ export async function getCmsAssetFolder(demo: { path: string; broken: boolean })
       state: "ok",
       key,
       name,
+      builtIn: Object.hasOwn(BUILT_IN_NAMES, key),
       parent: parentKey ? { key: parentKey, name: parentName } : null,
       created: text(folder?.created, 40),
       lastModified: text(folder?.lastModified, 40),

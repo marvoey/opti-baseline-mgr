@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Reference clones of Optimizely libraries: for reading only, not part of this app.
+    "reference/**",
   ]),
 ]);
 

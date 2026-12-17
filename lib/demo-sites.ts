@@ -45,6 +45,11 @@ if (!g.__demoMgrSitesExit) {
   });
 }
 
+/** True while a website started by this manager is still going (installing, starting or running). */
+export function isManagedSiteRunning(branch: string): boolean {
+  return sites.get(branch)?.state === "running";
+}
+
 export type DemoLiveState = {
   /** Something is answering on the demo's port. */
   running: boolean;

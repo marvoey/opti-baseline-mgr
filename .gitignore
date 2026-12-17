@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local scratch scripts
 /.mark-tools/
+
+# reference clones of Optimizely libraries (read-only help for Claude)
+/reference/

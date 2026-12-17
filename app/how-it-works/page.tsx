@@ -137,8 +137,10 @@ export default function HowItWorks() {
               <span className={s.hl}>000-base-code/</span>
               {`
 │    the clean starting point
+│    (usually here, but it can be in any
+│    folder beside the manager)
 ├─ `}
-              <span className={s.hl}>000-mgr-app/</span>
+              <span className={s.hl}>opti-baseline-mgr/</span>
               {`
 │    this manager
 ├─ acme/
@@ -167,8 +169,10 @@ export default function HowItWorks() {
             <div className={s.idea}>
               <h3>The base code</h3>
               <p>
-                One clean starting project, kept in the{" "}
-                <code>000-base-code</code> folder. Nobody builds a customer
+                One clean starting project: a full clone of opti-baseline. It
+                usually lives in a folder called <code>000-base-code</code>, but
+                if it isn&apos;t there the manager looks in the other folders
+                beside it and finds it wherever it is. Nobody builds a customer
                 demo in it. It holds the CMS keys that every demo shares.
               </p>
             </div>

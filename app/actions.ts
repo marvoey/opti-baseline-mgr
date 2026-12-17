@@ -5,6 +5,7 @@ import { cloneBaseRepo, saveEnvValues, updateEnvValues, type CloneResult, type E
 import { ENV_FIELDS } from "@/lib/env-fields";
 import { validateDemo, type DemoErrors } from "@/lib/demo-fields";
 import { updateDemoEnvValues, type EnvEditResult } from "@/lib/demo-env";
+import { buildRemovalPlan, removeDemo, type RemovalPlan, type RemovalResult } from "@/lib/demo-remove";
 import { getDemo } from "@/lib/demos";
 import { startDemoSite, stopDemoSite } from "@/lib/demo-sites";
 import { isJobKind, startJob, stopJob } from "@/lib/jobs";
@@ -126,6 +127,34 @@ export async function updateDemoEnvAction(branch: string, changes: Record<string
   console.info("[demo-env] update requested"); // never the demo's name or any value
   const result = await updateDemoEnvValues(demo.path, changes);
   console.info(`[demo-env] update ${result.ok ? "finished" : "failed"}`);
+
+  revalidatePath("/", "layout");
+  return result;
+}
+
+/** What removing a demo would delete, and what stops it. Read only: nothing is changed by asking. */
+export async function getRemovalPlanAction(branch: string): Promise<RemovalPlan> {
+  if (!(await isLocalRequest())) return { state: "forbidden" };
+  if (typeof branch !== "string") return { state: "not-found" };
+  return buildRemovalPlan(branch);
+}
+
+/**
+ * Removes a demo, or only the parts that were ticked. The demo is named by its branch (its folder comes from git),
+ * `selection` is four yes/no answers, and `confirmation` must be the branch typed out. Every rule is checked again
+ * on the server in lib/demo-remove.ts, whatever the page showed.
+ */
+export async function removeDemoAction(branch: string, selection: unknown, confirmation: unknown): Promise<RemovalResult> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on.", steps: [], localRemoved: false };
+  if (typeof branch !== "string") return { ok: false, message: "That demo wasn't found. Refresh the page.", steps: [], localRemoved: false };
+
+  // Only a literal `true` counts as a yes. Anything else, or anything extra in the request, is ignored.
+  const picked = (typeof selection === "object" && selection !== null ? selection : {}) as Record<string, unknown>;
+  const chosen = { local: picked.local === true, application: picked.application === true, startPage: picked.startPage === true, assetFolder: picked.assetFolder === true };
+
+  console.info("[demo-remove] requested"); // never the demo's name
+  const result = await removeDemo(branch, chosen, confirmation);
+  console.info(`[demo-remove] ${result.ok ? "finished" : "stopped"}`);
 
   revalidatePath("/", "layout");
   return result;

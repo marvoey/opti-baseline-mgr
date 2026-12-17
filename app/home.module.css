@@ -824,6 +824,77 @@
   padding: 0;
   list-style: none;
 }
+.dangerButton {
+  color: #b42318;
+  border-color: #b42318;
+}
+.page .dangerButton:hover {
+  background: #fef3f2;
+  color: #b42318;
+}
+.dangerButtonFilled {
+  background: #b42318;
+  color: #fff;
+}
+.page .dangerButtonFilled:hover {
+  background: #912018;
+  color: #fff;
+}
+.removeBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.removeFieldset {
+  border: 2px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 12px 18px 16px;
+  margin: 0;
+}
+.removeFieldset legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.removeList,
+.removeSteps,
+.removeReasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.removeRow p {
+  margin: 4px 0 0 26px;
+}
+.removeReasons {
+  margin: 4px 0 0 26px;
+  gap: 4px;
+  font-size: 0.92rem;
+  color: #b42318;
+}
+.removePages {
+  margin: 6px 0 0 26px;
+}
+.removePages p {
+  margin: 4px 0;
+}
+.removeReasonsPlain {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 0.92rem;
+}
+.removeWarning {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  background: #fef3f2;
+  border: 2px solid #b42318;
+  font-size: 0.95rem;
+}
 .envKey {
   font-family: var(--mono);
   font-size: 0.85rem;

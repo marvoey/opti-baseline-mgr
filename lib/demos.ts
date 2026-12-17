@@ -80,9 +80,9 @@ export async function listDemos(baseDir: string = baseCodePath()): Promise<Demo[
 }
 
 /** One demo by its branch name, or null. The branch only ever picks from git's own list; it is never used as a path. */
-export async function getDemo(branch: string): Promise<Demo | null> {
+export async function getDemo(branch: string, baseDir: string = baseCodePath()): Promise<Demo | null> {
   if (!branch || branch === "(no branch)") return null;
-  return (await listDemos()).find((d) => d.branch === branch) ?? null;
+  return (await listDemos(baseDir)).find((d) => d.branch === branch) ?? null;
 }
 
 // ───────────────────────── Showing a demo's .env ─────────────────────────
