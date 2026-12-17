@@ -12,7 +12,8 @@
  *    `demo-dry`) just ran, for exactly the same values. The server enforces this, so it doesn't depend
  *    on the button being disabled.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { IS_NATIVE_WINDOWS } from "./platform";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
 import { sameDemo, validateDemo, type DemoInput } from "./demo-fields";
@@ -144,13 +145,25 @@ export function cleanEnv(): NodeJS.ProcessEnv {
     "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
     "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
   ]);
+  // Native Windows: programs need these to start at all (yarn, git, node look in them). Names there are
+  // case-insensitive ("Path", "SystemRoot"), so compare in upper case and keep the original spelling.
+  const windowsKeep = new Set([
+    "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "USERNAME", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
+    "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "ALLUSERSPROFILE", "COREPACK_HOME",
+  ]);
   const env: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(process.env)) if (keep.has(key) || key.startsWith("LC_")) env[key] = value;
+  let pathKey = "PATH";
+  for (const [key, value] of Object.entries(process.env)) {
+    if (IS_NATIVE_WINDOWS && key.toUpperCase() === "PATH") pathKey = key;
+    if (keep.has(key) || key.startsWith("LC_") || (IS_NATIVE_WINDOWS && windowsKeep.has(key.toUpperCase()))) env[key] = value;
+  }
   // Drop the entries this app's own `yarn dev` added to PATH, so the command uses the base code's own tools.
-  env.PATH = (process.env.PATH ?? "")
-    .split(":")
-    .filter((p) => p && !p.includes("node_modules/.bin") && !/\/xfs-[^/]+$/.test(p))
-    .join(":");
+  // The separator is ";" on native Windows (paths contain ":" there) and ":" everywhere else, WSL included.
+  const sep = IS_NATIVE_WINDOWS ? ";" : ":";
+  env[pathKey] = (process.env[pathKey] ?? "")
+    .split(sep)
+    .filter((p) => p && !p.replaceAll("\\", "/").includes("node_modules/.bin") && !/\/xfs-[^/]+$/.test(p.replaceAll("\\", "/")))
+    .join(sep);
   env.NO_COLOR = "1";
   env.FORCE_COLOR = "0";
   env.CI = "1";
@@ -159,6 +172,19 @@ export function cleanEnv(): NodeJS.ProcessEnv {
 
 export function killGroup(child: ChildProcess | undefined, signal: NodeJS.Signals) {
   if (!child?.pid) return;
+  if (IS_NATIVE_WINDOWS) {
+    // Native Windows has no process groups to signal: ending the yarn process alone would leave the website it started
+    // running. taskkill /T ends the whole tree. The pid is a number from spawn, and there is no shell.
+    // spawnSync so it also works inside the "exit" handler, where nothing asynchronous would finish.
+    const r = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    if (!r.error) return; // it ran (a non-zero exit just means the process was already gone)
+    try {
+      child.kill(signal);
+    } catch {
+      // already gone
+    }
+    return;
+  }
   try {
     process.kill(-child.pid, signal); // the whole group: yarn starts node, which starts more
   } catch {
@@ -260,7 +286,10 @@ export async function startJob(kind: JobKind, options: StartOptions = {}): Promi
   const commandArgs = demo && (kind === "demo-dry" || kind === "demo-create") ? demoArgs(kind, demo, resume) : def.args;
 
   // No shell, fixed arguments. detached puts it in its own process group so Stop can end all of it.
-  const child = spawn("yarn", commandArgs, { cwd: dir, env: cleanEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  // The demo script puts new demo folders under OPPS_ROOT. Left alone it guesses two levels above the base code,
+  // which is not the folder this app and the base code share. Point it at that folder (a fixed path, never user input).
+  const env = isDemoKind(kind) ? { ...cleanEnv(), OPPS_ROOT: path.resolve(process.cwd(), "..") } : cleanEnv();
+  const child = spawn("yarn", commandArgs, { cwd: dir, env, detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   job.child = child;
   const append = (chunk: Buffer) => {
     job.rawOutput = (job.rawOutput + chunk.toString("utf8")).slice(-MAX_OUTPUT);

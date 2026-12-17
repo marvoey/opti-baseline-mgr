@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { listDemos } from "@/lib/demos";
 import { readEnvPublicValues } from "@/lib/base-repo";
 import { checkEnvValue } from "@/lib/env-fields";
 import s from "../home.module.css";
 import DemoViews from "./DemoViews";
+import DetectedSetup from "./DetectedSetup";
 import RefreshButton from "./RefreshButton";
 import ViewToggle from "./ViewToggle";
 
@@ -52,6 +54,9 @@ export default async function Dashboard() {
         <DemoViews items={demos.map((demo) => ({ demo, vscodeHref: vscodeLink(demo.path) }))} cmsUrl={cmsUrl} />
       )}
 
+      <Suspense fallback={null}>
+        <DetectedSetup />
+      </Suspense>
       <p className={s.dashFoot}>
         Setup is complete: base code, settings file, packages and CMS connection. <Link href="/setup">View setup</Link>
       </p>

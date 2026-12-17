@@ -1194,3 +1194,51 @@
   margin: 4px 0;
   overflow-wrap: anywhere;
 }
+
+.progress {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+.progressText {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.progressTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--n1);
+  overflow: hidden;
+}
+.progressBar {
+  height: 100%;
+  background: var(--go);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+.progressIndeterminate .progressBar {
+  width: 35%;
+  animation: progressSlide 1.4s ease-in-out infinite;
+}
+@keyframes progressSlide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progressIndeterminate .progressBar {
+    animation: none;
+    width: 100%;
+  }
+}
+
+.detectedSetup {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+}

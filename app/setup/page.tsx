@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import BaseRepoStatus, { BaseRepoChecking } from "../_components/BaseRepoStatus";
+import DetectedSetup from "../_components/DetectedSetup";
 import SiteShell from "../_components/SiteShell";
 
 export const metadata: Metadata = {
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
 export default function Setup() {
   return (
     <SiteShell current="setup">
+      <Suspense fallback={null}>
+        <DetectedSetup />
+      </Suspense>
       <Suspense fallback={<BaseRepoChecking />}>
         <BaseRepoStatus />
       </Suspense>

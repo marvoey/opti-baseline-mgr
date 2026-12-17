@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { startDemoAction, stopJobAction } from "../actions";
 import { DEMO_FIELDS, checkDemoValue, sameDemo, suggestBranch, suggestPrefix, validateDemo, type DemoErrors, type DemoField, type DemoInput } from "@/lib/demo-fields";
 import type { JobSnapshot } from "@/lib/jobs";
-import { Log, isRunning } from "./JobParts";
+import { JobProgress, Log, isRunning } from "./JobParts";
 import { useJobs } from "./useJobs";
 import s from "../home.module.css";
 
@@ -41,7 +41,13 @@ export default function CreateDemo() {
   const running = isRunning(dry) || isRunning(create);
   const busy = pending || running;
 
-  const checked = validateDemo(values);
+  // The form's boxes live only in this page. After a refresh or coming back later they are empty, but a job may
+  // still be running on the server, so show (and match against) the values it was started with.
+  const runningDemo = create && isRunning(create) ? create.demo : dry && isRunning(dry) ? dry.demo : undefined;
+  const formEmpty = !values.name && !values.branch && !values.prefix && !values.opp;
+  const shown: Values = formEmpty && runningDemo ? runningDemo : values;
+
+  const checked = validateDemo(shown);
   const current: DemoInput | undefined = checked.ok ? checked.value : undefined;
 
   const previewForThis = !!dry && sameDemo(dry.demo, current);
@@ -73,7 +79,7 @@ export default function CreateDemo() {
   const errorFor = (key: DemoField): string | undefined => {
     if (serverErrors[key]) return serverErrors[key];
     if (!touched[key]) return undefined;
-    const result = checkDemoValue(key, values[key]);
+    const result = checkDemoValue(key, shown[key]);
     return "error" in result ? result.error : undefined;
   };
 
@@ -137,7 +143,7 @@ export default function CreateDemo() {
                 name={key}
                 type="text"
                 className={`${s.input} ${error ? s.inputError : ""}`}
-                value={values[key]}
+                value={shown[key]}
                 placeholder={placeholder}
                 disabled={busy}
                 autoComplete="off"
@@ -219,6 +225,7 @@ export default function CreateDemo() {
               {dry.state === "timeout" ? "That took too long and was stopped. Check your internet connection and try again." : "The preview didn't work. Open the output to see why."}
             </p>
           )}
+          {isRunning(dry) && <JobProgress job={dry} />}
           <Log job={dry} />
         </div>
       )}
@@ -226,7 +233,12 @@ export default function CreateDemo() {
       {createForThis && (
         <div className={s.runStep}>
           <h3>{created ? "Your demo is ready" : "Creating"}</h3>
-          {isRunning(create) && <p className={s.runResult}>Working through the steps. Keep this page open. The packages step can take a few minutes.</p>}
+          {isRunning(create) && (
+            <>
+              <p className={s.runResult}>Still working. You can leave this page or refresh it: the demo keeps being created, and this view comes back when you return. The packages step can take a few minutes.</p>
+              <JobProgress job={create} />
+            </>
+          )}
           {created && (
             <>
               <p className={s.runResult}>
