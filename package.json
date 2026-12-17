@@ -2,6 +2,11 @@
   "name": "000-mgr-app",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=24",
+    "yarn": ">=4.19.0 <5"
+  },
   "scripts": {
     "dev": "next dev -p 3003",
     "build": "next build",
