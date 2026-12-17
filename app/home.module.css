@@ -800,10 +800,89 @@
   min-height: 0;
   padding-right: 6px;
 }
+.cmsFacts {
+  margin: 12px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+.cmsFacts > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+}
+.cmsFacts dt {
+  font-weight: 700;
+}
+.cmsFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cmsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .envKey {
   font-family: var(--mono);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
+}
+.listTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.filterLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.filterSelect {
+  font: inherit;
+  font-weight: 600;
+  color: var(--fir);
+  background: var(--n1);
+  border: 2px solid var(--fir);
+  border-radius: 999px;
+  padding: 6px 16px;
+}
+.filterSelect:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 2px;
+}
+.sortButton {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.sortButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sortButton:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.sortArrow {
+  font-size: 0.75em;
+}
+.sortArrowIdle {
+  opacity: 0.35;
 }
 .demoTableWrap {
   background: var(--n1);

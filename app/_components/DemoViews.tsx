@@ -2,7 +2,7 @@
 
 import type { Demo } from "@/lib/demos";
 import DemoCard from "./DemoCard";
-import DemoRow from "./DemoRow";
+import DemoTable from "./DemoTable";
 import { useView } from "./ViewToggle";
 import s from "../home.module.css";
 
@@ -19,27 +19,7 @@ export default function DemoViews({ items, cmsUrl }: { items: { demo: Demo; vsco
           ))}
         </ul>
       ) : (
-        <div className={s.demoTableWrap}>
-          <table className={s.demoTable}>
-            <thead>
-              <tr>
-                <th scope="col">Demo</th>
-                <th scope="col">Local Server</th>
-                <th scope="col">Port</th>
-                <th scope="col">Branch</th>
-                <th scope="col">Deployed URL</th>
-                <th scope="col">
-                  <span className={s.srOnly}>Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map(({ demo }) => (
-                <DemoRow key={demo.path} demo={demo} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DemoTable demos={items.map(({ demo }) => demo)} />
       )}
     </>
   );

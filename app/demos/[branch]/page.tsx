@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { Demo } from "@/lib/demos";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { getCmsApplication, getCmsAssetFolder, type CmsFailure } from "@/lib/demo-cms";
 import { readDemoEnvForEdit } from "@/lib/demo-env";
 import { getDemo, readDemoEnvForDisplay } from "@/lib/demos";
 import EnvEditModal from "../../_components/EnvEditModal";
-import EnvModal from "../../_components/EnvModal";
+import TextModal from "../../_components/TextModal";
 import SiteShell from "../../_components/SiteShell";
 import s from "../../home.module.css";
 
@@ -14,12 +17,176 @@ export const metadata: Metadata = {
   description: "Everything about one demo: where it runs, where it's deployed, and what's in it.",
 };
 
-// Sections still to build. Each one gets its own card so the page already has its shape.
-const COMING_SOON = [
-  { title: "Content", note: "The demo's CMS content and content types." },
-  { title: "Settings", note: "Its name, prefix, port and other settings." },
-  { title: "Activity", note: "What has been run for this demo, and the output." },
-];
+/** The plain-words message for a lookup that couldn't be done. */
+function CmsFailureNote({ failure }: { failure: CmsFailure }) {
+  if (failure.state === "no-credentials") return <p>This demo&apos;s .env has no CMS Client ID and Secret, so the CMS can&apos;t be asked.</p>;
+  if (failure.state === "denied") return <p>The CMS didn&apos;t accept this demo&apos;s Client ID and Secret.</p>;
+  if (failure.reason === "address") return <p>The CMS API address in this demo&apos;s .env isn&apos;t an Optimizely address, so it wasn&apos;t used.</p>;
+  return <p>The CMS couldn&apos;t be reached or gave an unexpected answer. Refresh to try again.</p>;
+}
+
+const day = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null);
+
+/** The demo's asset folder in the CMS: where it is, when it changed, and what's directly inside it. */
+async function AssetFolderCard({ demo }: { demo: Demo }) {
+  const result = await getCmsAssetFolder(demo);
+  return (
+    <section className={s.card}>
+      <h2>Asset folder</h2>
+      {result.state === "ok" ? (
+        <>
+          <p>
+            <strong>{result.name ?? "Name not available"}</strong>
+          </p>
+          <dl className={s.cmsFacts}>
+            <div>
+              <dt>Key</dt>
+              <dd>
+                <code>{result.key}</code>
+              </dd>
+            </div>
+            {result.parent && (
+              <div>
+                <dt>Parent</dt>
+                <dd>
+                  {result.parent.name ?? "Name not available"}
+                  <br />
+                  <code>{result.parent.key}</code>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Contents</dt>
+              <dd>
+                {result.total === 0 ? (
+                  "Empty"
+                ) : (
+                  <>
+                    {result.total}
+                    {result.capped ? "+" : ""} {result.total === 1 ? "item" : "items"}
+                    <ul className={s.cmsList}>
+                      {result.byType.map(({ type, count }) => (
+                        <li key={type}>
+                          {count} × <code>{type}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </dd>
+            </div>
+            {result.subfolders.length > 0 && (
+              <div>
+                <dt>Folders</dt>
+                <dd>
+                  <ul className={s.cmsList}>
+                    {result.subfolders.map((folder) => (
+                      <li key={folder.key}>{folder.name ?? <code>{folder.key}</code>}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {day(result.lastModified) && (
+              <div>
+                <dt>Changed</dt>
+                <dd>
+                  {day(result.lastModified)}
+                  {result.lastModifiedBy ? ` by ${result.lastModifiedBy}` : ""}
+                </dd>
+              </div>
+            )}
+            {day(result.created) && (
+              <div>
+                <dt>Created</dt>
+                <dd>{day(result.created)}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      ) : result.state === "not-set" ? (
+        <p>This demo&apos;s .env has no ASSET_BASE_FOLDER_ID, so it has no asset folder yet.</p>
+      ) : result.state === "not-found" ? (
+        <p>
+          The asset folder <code>{result.key}</code> from this demo&apos;s .env wasn&apos;t found in the CMS.
+        </p>
+      ) : (
+        <CmsFailureNote failure={result} />
+      )}
+    </section>
+  );
+}
+
+/** The demo's application as the CMS has it. Loaded on its own so a slow CMS never holds up the rest of the page. */
+async function CmsApplicationCard({ demo }: { demo: Demo }) {
+  const result = await getCmsApplication(demo);
+  return (
+    <section className={s.card}>
+      <h2>CMS application</h2>
+      {result.state === "ok" ? (
+        <>
+          <p>
+            <strong>{result.displayName ?? result.appKey}</strong> <code>{result.appKey}</code>
+          </p>
+          <dl className={s.cmsFacts}>
+            <div>
+              <dt>Hosts</dt>
+              <dd>
+                {result.hosts.length > 0 ? (
+                  <ul className={s.cmsList}>
+                    {result.hosts.map((host) => (
+                      <li key={`${host.type}-${host.authority}`}>
+                        <code>{host.authority}</code>
+                        {host.type ? ` (${host.type})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "None"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Start page</dt>
+              <dd>
+                {result.startPage ? (
+                  <>
+                    {result.startPage.editUrl ? (
+                      <a href={result.startPage.editUrl} target="_blank" rel="noopener noreferrer">
+                        {result.startPage.name ?? "Open in the CMS"}
+                      </a>
+                    ) : (
+                      (result.startPage.name ?? "Name not available")
+                    )}
+                    {result.startPage.type ? ` (${result.startPage.type})` : ""}
+                    <br />
+                    <code>{result.startPage.key}</code>
+                  </>
+                ) : (
+                  "Not set"
+                )}
+              </dd>
+            </div>
+          </dl>
+          <div className={s.demoLinks}>
+            <TextModal text={result.json} title={`CMS application · ${demo.name}`} label="View definition" />
+            {result.applicationUrl && (
+              <a className={`${s.button} ${s.linkButton}`} href={result.applicationUrl} target="_blank" rel="noopener noreferrer">
+                Open App Definition in CMS
+              </a>
+            )}
+          </div>
+        </>
+      ) : result.state === "not-found" ? (
+        <p>
+          No application named <code>{result.appKey}</code> was found in the CMS.
+        </p>
+      ) : (
+        <CmsFailureNote failure={result} />
+      )}
+    </section>
+  );
+}
 
 export default async function DemoDetail({ params }: PageProps<"/demos/[branch]">) {
   await connection(); // reads git and the disk, so never decided at build time
@@ -90,7 +257,7 @@ export default async function DemoDetail({ params }: PageProps<"/demos/[branch]"
                 {env.hidden > 0 ? `, ${env.hidden} secret ${env.hidden === 1 ? "value" : "values"} hidden. Hidden values never leave the server.` : "."}
               </p>
               <div className={s.demoLinks}>
-                <EnvModal text={env.text} title={`.env · ${demo.name}`} />
+                <TextModal text={env.text} title={`.env · ${demo.name}`} label="View .env" />
                 {editable.state === "ok" && <EnvEditModal branch={demo.branch} settings={editable.settings} title={`Edit .env · ${demo.name}`} />}
               </div>
               {editable.state === "unavailable" && (
@@ -103,13 +270,26 @@ export default async function DemoDetail({ params }: PageProps<"/demos/[branch]"
             <p>The .env file couldn&apos;t be read.</p>
           )}
         </section>
-        {COMING_SOON.map(({ title, note }) => (
-          <section key={title} className={s.card}>
-            <h2>{title}</h2>
-            <p>{note}</p>
-            <p className={s.muted}>Coming soon.</p>
-          </section>
-        ))}
+        <Suspense
+          fallback={
+            <section className={s.card}>
+              <h2>CMS application</h2>
+              <p className={s.muted}>Asking the CMS…</p>
+            </section>
+          }
+        >
+          <CmsApplicationCard demo={demo} />
+        </Suspense>
+        <Suspense
+          fallback={
+            <section className={s.card}>
+              <h2>Asset folder</h2>
+              <p className={s.muted}>Asking the CMS…</p>
+            </section>
+          }
+        >
+          <AssetFolderCard demo={demo} />
+        </Suspense>
       </div>
     </SiteShell>
   );

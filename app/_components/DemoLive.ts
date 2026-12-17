@@ -46,12 +46,11 @@ const useLive = () =>
     () => null,
   );
 
-/** Everything a card or a list row needs to show one demo's state and to start or stop it. Shared so both views always agree. */
-export function useDemoControls(demo: Demo) {
-  const live = useLive()?.[demo.branch];
-  const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
+/** Live state for every demo, or null until the first poll has answered. */
+export const useLiveStates = useLive;
 
+/** What the page shows for one demo, worked out from git's view of it and the live state. Pure, so lists can filter and sort on it. */
+export function deriveDemoStatus(demo: Demo, live: DemoLiveState | undefined) {
   const running = live ? live.running : demo.running;
   const managed = !!live?.managed;
   const starting = !!live?.starting;
@@ -64,6 +63,19 @@ export function useDemoControls(demo: Demo) {
   // Where the started website answers. Only shown while it is up.
   const localUrl = running && !stopping && demo.port ? `http://localhost:${demo.port}` : null;
   const tone: "broken" | "running" | "stopped" = demo.broken ? "broken" : running && !stopping ? "running" : "stopped";
+  /** The local server is on, or on its way up or down. What the "Running" filter means. */
+  const up = !demo.broken && (running || managed);
+  /** For sorting: running first, then starting, then stopping, then stopped, then broken. */
+  const rank = demo.broken ? 4 : stopping ? 2 : installing || starting ? 1 : running ? 0 : 3;
+  return { running, managed, starting, installing, stopping, crashed, canStart, status, localUrl, tone, up, rank };
+}
+
+/** Everything a card or a list row needs to show one demo's state and to start or stop it. Shared so both views always agree. */
+export function useDemoControls(demo: Demo) {
+  const live = useLive()?.[demo.branch];
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const derived = deriveDemoStatus(demo, live);
 
   const act = (action: typeof startDemoSiteAction) =>
     startTransition(async () => {
@@ -76,16 +88,7 @@ export function useDemoControls(demo: Demo) {
     live,
     pending,
     message,
-    running,
-    managed,
-    starting,
-    installing,
-    stopping,
-    crashed,
-    canStart,
-    status,
-    localUrl,
-    tone,
+    ...derived,
     start: () => act(startDemoSiteAction),
     stop: () => act(stopDemoSiteAction),
   };
