@@ -1,5 +1,6 @@
 import path from "node:path";
 import { isLocalRequest } from "@/lib/local-request";
+import { vscodeLink } from "@/lib/vscode-link";
 import s from "../home.module.css";
 
 /**
@@ -18,6 +19,7 @@ export default async function InstanceInfo() {
       <span>
         Location: <code>{location}</code>
       </span>
+      <a href={vscodeLink(process.cwd())}>Open this manager&apos;s code in VS Code</a>
     </div>
   );
 }

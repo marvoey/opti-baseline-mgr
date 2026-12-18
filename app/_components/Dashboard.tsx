@@ -3,24 +3,13 @@ import { Suspense } from "react";
 import { listDemos } from "@/lib/demos";
 import { readEnvPublicValues } from "@/lib/base-repo";
 import { checkEnvValue } from "@/lib/env-fields";
+import { vscodeLink } from "@/lib/vscode-link";
 import s from "../home.module.css";
 import DemoViews from "./DemoViews";
 import DetectedSetup from "./DetectedSetup";
 import PauseButton from "./PauseButton";
 import RefreshButton from "./RefreshButton";
 import ViewToggle from "./ViewToggle";
-
-/**
- * VS Code opens a folder from a link. Under WSL it has to go through the remote extension.
- * `windowId=_blank` makes VS Code open the demo in a new window instead of reusing an open one.
- */
-function vscodeLink(folder: string): string {
-  const distro = process.env.WSL_DISTRO_NAME;
-  // Windows paths look like C:/Users/..., so they need a slash after the host: vscode://file/C:/Users/...
-  const posixLike = (folder.startsWith("/") ? folder : `/${folder}`).replace(/\\/g, "/");
-  const base = distro ? `vscode://vscode-remote/wsl+${encodeURIComponent(distro)}${encodeURI(posixLike)}` : `vscode://file${encodeURI(posixLike)}`;
-  return `${base}?windowId=_blank`;
-}
 
 /** The home page once everything is set up: the demos, with links. */
 export default async function Dashboard() {
