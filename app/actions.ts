@@ -156,6 +156,8 @@ export async function removeDemoAction(branch: string, selection: unknown, confi
   const result = await removeDemo(branch, chosen, confirmation);
   console.info(`[demo-remove] ${result.ok ? "finished" : "stopped"}`);
 
-  revalidatePath("/", "layout");
+  // When the demo's folder is gone its page no longer exists, and refreshing it here would flash a 404 behind the
+  // summary. The page refreshes the dashboard itself when it navigates away.
+  if (!result.localRemoved) revalidatePath("/", "layout");
   return result;
 }

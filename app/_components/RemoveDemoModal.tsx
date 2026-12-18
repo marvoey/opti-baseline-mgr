@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { getRemovalPlanAction, removeDemoAction } from "../actions";
@@ -17,6 +16,7 @@ const OUTCOME = { removed: "Removed", "already-gone": "Already gone", failed: "F
  */
 export default function RemoveDemoModal({ branch, name }: { branch: string; name: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const uid = useId();
   const [loading, startLoading] = useTransition();
@@ -26,6 +26,7 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
   const [typed, setTyped] = useState("");
   const [result, setResult] = useState<RemovalResult | null>(null);
 
+
   const open = () => {
     dialog.current?.showModal();
     startLoading(async () => {
@@ -34,7 +35,8 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
       // Start with everything that can be removed ticked, so the person untick what to keep.
       if (next.state === "ok") {
         setSelection({
-          local: next.local.state === "will-delete",
+          // Discarding unsaved commits has to be a deliberate tick, so it isn't pre-ticked.
+          local: next.local.state === "will-delete" && !next.local.unsavedCommits,
           application: next.application.state === "will-delete",
           startPage: next.startPage.state === "will-delete",
           assetFolder: next.assetFolder.state === "will-delete",
@@ -45,7 +47,7 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
 
   const reset = () => {
     // A removed folder means this page no longer exists: go back to the list. Otherwise show what's left.
-    if (result?.localRemoved) router.push("/");
+    if (result?.localRemoved) goToDashboard();
     else if (result) router.refresh();
     setPlan(null);
     setSelection(NONE);
@@ -56,9 +58,30 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
   const anything = selection.local || selection.application || selection.startPage || selection.assetFolder;
   const confirmed = typed === branch;
 
+  // The server skips its own refresh when the folder was removed, so refresh here once we're on the dashboard.
+  const goToDashboard = () => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current); // leaving now, so the timer is not needed
+    redirectTimer.current = null;
+    router.push("/");
+    router.refresh();
+  };
+
+  // The demo's page can turn into "not found" behind this dialog (a background refresh does it), which unmounts this
+  // component. A timer owned by the component would die with it, so this one lives on the window instead and does a
+  // full page load, which works whatever state the page is in. It only fires if the person is still on a demo page.
+  const scheduleRedirect = () => {
+    setTimeout(() => {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: the router may be unusable here
+      if (window.location.pathname.startsWith("/demos/")) window.location.assign("/");
+    }, 5000);
+  };
+
   const remove = () =>
     startRemoving(async () => {
-      setResult(await removeDemoAction(branch, selection, typed));
+      const next = await removeDemoAction(branch, selection, typed);
+      setResult(next);
+      // The demo's folder is gone, so this page no longer exists. Leave the summary up for a few seconds, then go to the dashboard.
+      if (next.localRemoved) scheduleRedirect();
     });
 
   const cmsRow = (key: "application" | "startPage" | "assetFolder", part: RemovalPart) => {
@@ -139,9 +162,9 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
             )}
             <div className={s.demoLinks}>
               {result.localRemoved ? (
-                <Link href="/" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`}>
-                  Back to all demos
-                </Link>
+                <button type="button" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} onClick={goToDashboard}>
+                  Back to the dashboard
+                </button>
               ) : (
                 <button type="button" className={`${s.button} ${s.linkButton}`} onClick={() => dialog.current?.close()}>
                   Close
@@ -173,11 +196,19 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
                       onChange={(e) => setSelection((p) => ({ ...p, local: e.target.checked }))}
                     />{" "}
                     <strong>Local folder and git branch</strong>
+                    {plan.local.unsavedCommits && <strong className={s.removeWarning}> (discards unsaved commits)</strong>}
                   </label>
                   {plan.local.state === "will-delete" ? (
-                    <p className={s.demoNote}>
-                      <code>{plan.local.path}</code> and the branch <code>{branch}</code>.
-                    </p>
+                    <>
+                      <p className={s.demoNote}>
+                        <code>{plan.local.path}</code> and the branch <code>{branch}</code>.
+                      </p>
+                      {plan.local.unsavedCommits && (
+                        <p className={s.removeWarning}>
+                          This branch has commits that exist on no other branch, remote branch or tag. Ticking this deletes them for good.
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <ul className={s.removeReasons}>
                       {plan.local.reasons.map((reason) => (
@@ -206,6 +237,12 @@ export default function RemoveDemoModal({ branch, name }: { branch: string; name
                 </>
               )}
             </p>
+
+            {selection.local && plan.local.unsavedCommits && (
+              <p className={s.removeWarning} role="alert">
+                Warning: the commits on <code>{branch}</code> aren&apos;t on any other branch, remote branch or tag. Once removed, they can&apos;t be recovered. Only continue if this demo is throwaway.
+              </p>
+            )}
 
             <div className={s.field}>
               <label htmlFor={`${uid}-confirm`} className={s.fieldLabel}>

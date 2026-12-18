@@ -56,7 +56,8 @@ export type RemovalPart = {
   /** How many more sit directly under the start page than are listed in `pages`. */
   pagesMore?: number;
 };
-export type RemovalLocal = { state: "will-delete" | "blocked"; path: string; reasons: string[] };
+/** unsavedCommits: the branch has commits that exist nowhere else. That isn't a block: ticking the box is the person's choice to discard them. */
+export type RemovalLocal = { state: "will-delete" | "blocked"; path: string; reasons: string[]; unsavedCommits: boolean };
 export type RemovalPlan =
   | { state: "ok"; branch: string; name: string; prefix: string | null; exportUrl: string | null; local: RemovalLocal; application: RemovalPart; startPage: RemovalPart; assetFolder: RemovalPart }
   | { state: "not-found" }
@@ -73,6 +74,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 async function localPart(demo: Demo, baseDir: string): Promise<RemovalLocal> {
   const reasons: string[] = [];
+  let unsavedCommits = false;
   const here = path.resolve(process.cwd());
   const dir = path.resolve(demo.path);
 
@@ -95,12 +97,12 @@ async function localPart(demo: Demo, baseDir: string): Promise<RemovalLocal> {
       const holders = (await git(["for-each-ref", "--format=%(refname)", "--contains", `refs/heads/${demo.branch}`, "refs/heads", "refs/remotes", "refs/tags"], baseDir))
         .split("\n")
         .filter((ref) => ref && ref !== `refs/heads/${demo.branch}`);
-      if (holders.length === 0) reasons.push("This branch has commits that exist on no other branch, remote branch or tag. Push the branch or merge it first, so they aren't lost.");
+      unsavedCommits = holders.length === 0;
     } catch {
       reasons.push("Couldn't check for unsaved commits.");
     }
   }
-  return { state: reasons.length ? "blocked" : "will-delete", path: demo.path, reasons };
+  return { state: reasons.length ? "blocked" : "will-delete", path: demo.path, reasons, unsavedCommits };
 }
 
 async function inspectContent(session: Session, key: string): Promise<{ exists: false } | { exists: true; container: string; contentType: string | null }> {
@@ -344,7 +346,7 @@ async function removeLocal(demo: Demo, baseDir: string): Promise<{ steps: Remova
     return { steps, ok: false };
   }
   try {
-    // -D is safe here: the plan has just confirmed every commit on the branch is also on another branch, remote or tag.
+    // -D: the person ticked the box knowing the plan may have warned that some commits exist nowhere else.
     await git(["branch", "-D", "--", demo.branch], baseDir);
     steps.push({ label: "Git branch", outcome: "removed" });
   } catch {
