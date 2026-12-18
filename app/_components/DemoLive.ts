@@ -12,7 +12,33 @@ const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let latest: Live | null = null;
 
-async function poll() {
+let paused = false;
+const pauseListeners = new Set<() => void>();
+
+/** Pause or resume the automatic poll. Resuming checks straight away. */
+export function setPolling(on: boolean) {
+  paused = !on;
+  for (const listener of pauseListeners) listener();
+  if (on) void poll();
+}
+
+/** True while the automatic poll is paused. */
+export function usePollingPaused() {
+  return useSyncExternalStore(
+    (listener) => {
+      pauseListeners.add(listener);
+      return () => void pauseListeners.delete(listener);
+    },
+    () => paused,
+    () => false,
+  );
+}
+
+/** One check now, even while paused. */
+export const pollNow = () => poll(true);
+
+async function poll(force = false) {
+  if (paused && !force) return;
   if (document.visibilityState !== "visible") return;
   try {
     const response = await fetch("/api/demos", { cache: "no-store" });
@@ -81,7 +107,7 @@ export function useDemoControls(demo: Demo) {
     startTransition(async () => {
       const result = await action(demo.branch);
       setMessage(result.ok ? null : result.message);
-      await poll(); // show the new state now rather than at the next poll
+      await poll(true); // show the new state now rather than at the next poll
     });
 
   return {

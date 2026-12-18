@@ -6,6 +6,7 @@ import { checkEnvValue } from "@/lib/env-fields";
 import s from "../home.module.css";
 import DemoViews from "./DemoViews";
 import DetectedSetup from "./DetectedSetup";
+import PauseButton from "./PauseButton";
 import RefreshButton from "./RefreshButton";
 import ViewToggle from "./ViewToggle";
 
@@ -43,6 +44,7 @@ export default async function Dashboard() {
           <Link href="/demos/new" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`}>
             Create a demo
           </Link>
+          {demos.length > 0 && <PauseButton />}
           <RefreshButton />
         </div>
       </section>
