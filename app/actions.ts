@@ -6,6 +6,8 @@ import { ENV_FIELDS } from "@/lib/env-fields";
 import { validateDemo, type DemoErrors } from "@/lib/demo-fields";
 import { updateDemoEnvValues, type EnvEditResult } from "@/lib/demo-env";
 import { buildRemovalPlan, removeDemo, type RemovalPlan, type RemovalResult } from "@/lib/demo-remove";
+import { createRecreate, previewRecreate, type RecreateResult } from "@/lib/demo-recreate";
+import { pickEnvFile, type EnvInfo } from "@/lib/env-picker";
 import { getDemo } from "@/lib/demos";
 import { startDemoSite, stopDemoSite } from "@/lib/demo-sites";
 import { isJobKind, startJob, stopJob } from "@/lib/jobs";
@@ -73,7 +75,7 @@ export async function updateEnvValuesAction(_previous: EnvFormResult | null, for
 export async function startJobAction(kind: string): Promise<{ ok: boolean; message: string }> {
   if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
   // The demo commands need values and have their own action below.
-  if (!isJobKind(kind) || kind === "demo-dry" || kind === "demo-create") return { ok: false, message: "Unknown step." };
+  if (!isJobKind(kind) || kind === "demo-dry" || kind === "demo-create" || kind === "recreate-install") return { ok: false, message: "Unknown step." };
   return startJob(kind);
 }
 
@@ -94,6 +96,41 @@ export async function startDemoAction(
 
   const result = await startJob(mode === "preview" ? "demo-dry" : "demo-create", { demo: checked.value, resume: mode === "resume" });
   return result;
+}
+
+/**
+ * Opens the computer's file dialog so the person can choose the .env file to copy the shared settings from. Takes no
+ * arguments: the server remembers the chosen file, so no request can name a path of its own. Returns the full path (for
+ * showing it) and what the file says about the site (name, prefix, folder: to fill the boxes in), never anything else from the file.
+ */
+export async function pickEnvFileAction(): Promise<{ ok: boolean; message: string; path?: string; info?: EnvInfo }> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  return pickEnvFile();
+}
+
+/**
+ * Previews or recreates the folder of a demo whose branch already exists. The input is the branch and the site name, plus the prefix and opportunity folder when the file can't supply them; the .env to
+ * copy from is the file chosen with pickEnvFileAction. Everything is checked again on the server (the branch must be one
+ * git lists); only a preview of the same values and the same file content can be created. The file's contents are
+ * secrets: never logged and never sent back. When the folder and .env are ready, the packages are installed in it as a job.
+ */
+export async function recreateDemoAction(mode: "preview" | "create", input: Record<string, unknown>): Promise<RecreateResult> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  if (mode !== "preview" && mode !== "create") return { ok: false, message: "Unknown step." };
+
+  // Take only the expected fields, so nothing else in the request can reach git or the .env.
+  const raw = { branch: input?.branch, name: input?.name, prefix: input?.prefix, opp: input?.opp };
+  if (mode === "preview") return previewRecreate(raw);
+
+  const result = await createRecreate(raw);
+  if (!result.ok || !result.createdBranch) return result;
+  revalidatePath("/", "layout");
+
+  // The folder comes from git's own list, not from the request.
+  const demo = await getDemo(result.createdBranch);
+  if (!demo || demo.broken) return { ok: false, message: "The folder was created but couldn't be found again. Refresh the page." };
+  const install = await startJob("recreate-install", { cwd: demo.path });
+  return install.ok ? result : { ...result, message: `The folder and settings file are ready, but the packages weren't installed: ${install.message} Run yarn install in the folder.` };
 }
 
 export async function stopJobAction(kind: string): Promise<{ ok: boolean; message: string }> {

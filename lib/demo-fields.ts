@@ -103,3 +103,12 @@ export function suggestPrefix(name: string): string {
 }
 
 export const suggestOpp = suggestBranch;
+
+// ── Recreating a demo folder for a branch that already exists ────────────────────────────────
+
+/** Everything a recreated demo needs. The branch and site name are chosen on the page. The prefix and opportunity folder are read from the chosen .env file (SITE_PREFIX, and where the file is); only when the file can't say, they are typed in. */
+export type RecreateInput = { branch: string; name: string; prefix: string; opp: string };
+export type RecreateErrors = Partial<Record<"branch" | "envFile" | "name" | "prefix" | "opp", string>>;
+
+export const sameRecreate = (a: RecreateInput | undefined, b: RecreateInput | undefined) =>
+  !!a && !!b && a.branch === b.branch && a.name === b.name && a.prefix === b.prefix && a.opp === b.opp;

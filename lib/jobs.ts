@@ -26,7 +26,7 @@ import {
   readEnvSecrets,
 } from "./base-repo";
 
-export type JobKind = "install" | "align" | "push-dry" | "push" | "site" | "demo-dry" | "demo-create";
+export type JobKind = "install" | "align" | "push-dry" | "push" | "site" | "demo-dry" | "demo-create" | "recreate-install";
 type Def = { label: string; args: string[]; timeoutMs: number | null; needsPackages: boolean };
 
 export const JOB_DEFS: Record<JobKind, Def> = {
@@ -41,6 +41,9 @@ export const JOB_DEFS: Record<JobKind, Def> = {
   "demo-dry": { label: "Preview the demo", args: ["site:new:local"], timeoutMs: 3 * 60_000, needsPackages: true },
   // Creating the CMS pieces, the folder and the .env, then yarn install in the new folder.
   "demo-create": { label: "Create the demo", args: ["site:new:local"], timeoutMs: 25 * 60_000, needsPackages: true },
+  // yarn install inside a demo folder that was just recreated from an existing branch. Its folder is given by
+  // the server (from git's list of worktrees), never by the page: see the `cwd` option of startJob.
+  "recreate-install": { label: "Install the demo's packages", args: ["install"], timeoutMs: 15 * 60_000, needsPackages: false },
 };
 
 const isDemoKind = (kind: JobKind) => kind === "demo-dry" || kind === "demo-create";
@@ -223,7 +226,7 @@ export function snapshots(): Record<JobKind, JobSnapshot | null> {
   return out;
 }
 
-type StartOptions = { demo?: DemoInput; resume?: boolean };
+type StartOptions = { demo?: DemoInput; resume?: boolean; /** Only for "recreate-install": the demo folder to run in. Must come from git, never from a request. */ cwd?: string };
 
 export async function startJob(kind: JobKind, options: StartOptions = {}): Promise<{ ok: boolean; message: string }> {
   const def = JOB_DEFS[kind];
@@ -241,6 +244,9 @@ export async function startJob(kind: JobKind, options: StartOptions = {}): Promi
   } else if (options.demo) {
     return { ok: false, message: "Unknown step." };
   }
+
+  // Only the recreate step runs somewhere other than the base code, and it must be told where.
+  if ((kind === "recreate-install") !== (options.cwd !== undefined)) return { ok: false, message: "Unknown step." };
 
   if (jobs.get(kind)?.state === "running") return { ok: false, message: `"${def.label}" is already running.` };
 
@@ -289,7 +295,7 @@ export async function startJob(kind: JobKind, options: StartOptions = {}): Promi
   // The demo script puts new demo folders under OPPS_ROOT. Left alone it guesses two levels above the base code,
   // which is not the folder this app and the base code share. Point it at that folder (a fixed path, never user input).
   const env = isDemoKind(kind) ? { ...cleanEnv(), OPPS_ROOT: path.resolve(process.cwd(), "..") } : cleanEnv();
-  const child = spawn("yarn", commandArgs, { cwd: dir, env, detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const child = spawn("yarn", commandArgs, { cwd: options.cwd ?? dir, env, detached: true, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   job.child = child;
   const append = (chunk: Buffer) => {
     job.rawOutput = (job.rawOutput + chunk.toString("utf8")).slice(-MAX_OUTPUT);

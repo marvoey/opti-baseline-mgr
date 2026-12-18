@@ -33,6 +33,9 @@ export default async function Dashboard() {
           <Link href="/demos/new" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`}>
             Create a demo
           </Link>
+          <Link href="/demos/recreate" className={`${s.button} ${s.linkButton}`}>
+            Recreate from a branch
+          </Link>
           {demos.length > 0 && <PauseButton />}
           <RefreshButton />
         </div>

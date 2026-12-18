@@ -131,7 +131,11 @@ export function failureFrom(error: unknown): CmsFailure {
 /** Reads the demo's credentials and signs in to the CMS API. */
 export async function openSession(demo: { path: string; broken: boolean }): Promise<{ session: Session } | { failure: CmsFailure }> {
   if (demo.broken) return { failure: { state: "error", reason: "unexpected" } };
-  const env = await readDemoSettings(demo.path, SETTINGS);
+  return openSessionWithEnv(await readDemoSettings(demo.path, SETTINGS));
+}
+
+/** Signs in with settings that are already read (the caller has cleaned the values). Same address rules apply: only Optimizely hosts. */
+export async function openSessionWithEnv(env: Record<string, string>): Promise<{ session: Session } | { failure: CmsFailure }> {
   const clientId = env.OPTIMIZELY_CMS_CLIENT_ID;
   const clientSecret = env.OPTIMIZELY_CMS_CLIENT_SECRET;
   if (!clientId || !clientSecret) return { failure: { state: "no-credentials" } };
@@ -260,10 +264,11 @@ async function lookUpStartPage(session: Session, entryPoint: unknown): Promise<{
   return { key, name: await nameOf(session, key, locale), type };
 }
 
-export async function getCmsApplication(demo: { path: string; branch: string; broken: boolean }): Promise<CmsApplicationResult> {
+export async function getCmsApplication(demo: { path: string; branch: string; broken: boolean }, settings?: Record<string, string>): Promise<CmsApplicationResult> {
   const appKey = applicationKeyFor(demo.branch);
   if (!/^[a-z0-9]+$/.test(appKey)) return { state: "error", reason: "unexpected" };
-  const opened = await openSession(demo);
+  // `settings`: credentials from a file the person chose, for a branch that has no folder (and so no .env) yet.
+  const opened = settings ? await openSessionWithEnv(settings) : await openSession(demo);
   if ("failure" in opened) return opened.failure;
   const { session } = opened;
 
