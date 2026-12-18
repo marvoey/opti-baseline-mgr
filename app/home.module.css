@@ -1242,3 +1242,18 @@
   margin: 0 0 12px;
   font-size: 0.9rem;
 }
+
+/* ---------- Instance info (name and location of the parent folder) ---------- */
+.instance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 8px 24px;
+  background: var(--fir);
+  color: var(--n1);
+  font-size: 14px;
+}
+.instance code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}

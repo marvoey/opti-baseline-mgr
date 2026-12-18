@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import s from "../home.module.css";
+import InstanceInfo from "./InstanceInfo";
 
 /** The header, page frame and footer shared by every page. */
 export default function SiteShell({ current, children }: { current: "demos" | "setup" | "how"; children: ReactNode }) {
@@ -24,6 +25,9 @@ export default function SiteShell({ current, children }: { current: "demos" | "s
           </nav>
         </div>
       </header>
+      <Suspense fallback={null}>
+        <InstanceInfo />
+      </Suspense>
 
       <main className={s.wrap}>{children}</main>
 
