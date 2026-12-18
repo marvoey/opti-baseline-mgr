@@ -103,7 +103,7 @@ const notes = [
 ];
 
 export const metadata: Metadata = {
-  title: "How it works · Demo Manager",
+  title: "How it works",
   description: "What the Demo Manager does, how demos are organised, and how creating a demo works.",
 };
 

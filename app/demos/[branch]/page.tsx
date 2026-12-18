@@ -15,7 +15,7 @@ import SiteShell from "../../_components/SiteShell";
 import s from "../../home.module.css";
 
 export const metadata: Metadata = {
-  title: "Demo · Demo Manager",
+  title: "Demo",
   description: "Everything about one demo: where it runs, where it's deployed, and what's in it.",
 };
 

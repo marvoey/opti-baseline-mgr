@@ -5,7 +5,7 @@ import DetectedSetup from "../_components/DetectedSetup";
 import SiteShell from "../_components/SiteShell";
 
 export const metadata: Metadata = {
-  title: "Setup · Demo Manager",
+  title: "Setup",
   description: "Check that the base code, settings file, packages and CMS connection are all in place.",
 };
 

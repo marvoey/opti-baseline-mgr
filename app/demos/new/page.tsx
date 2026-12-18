@@ -10,7 +10,7 @@ import SiteShell from "../../_components/SiteShell";
 import s from "../../home.module.css";
 
 export const metadata: Metadata = {
-  title: "Create a demo · Demo Manager",
+  title: "Create a demo",
   description: "Create a new demo site: its CMS pieces, its git branch and folder, and its settings file.",
 };
 

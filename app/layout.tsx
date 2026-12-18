@@ -21,8 +21,15 @@ const mono = Roboto_Mono({
   variable: "--font-mono",
 });
 
+// Same port the launcher (scripts/next-with-env.mjs) starts the server on; Next.js defaults to 3000.
+// It is in the tab title so several managers running on different ports can be told apart.
+const port = process.env.PORT ?? "3000";
+
 export const metadata: Metadata = {
-  title: "Demo Manager",
+  title: {
+    default: `Demo Mgr (${port})`,
+    template: `%s · Demo Mgr (${port})`,
+  },
   description:
     "Create, run and clean up customer demo sites from one place, without copying and pasting terminal commands.",
 };
