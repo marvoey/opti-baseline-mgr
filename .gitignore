@@ -21,6 +21,7 @@
 /build
 
 # misc
+.disk-usage-cache.json
 .DS_Store
 *.pem
 

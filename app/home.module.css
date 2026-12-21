@@ -1261,3 +1261,55 @@
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }
+.diskSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 16px;
+  padding: 14px 20px;
+  background: var(--n1);
+  border-radius: var(--r);
+}
+.diskSummary dt {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+.diskSummary dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.colDisk {
+  width: 110px;
+}
+/* A round icon-only button (the label is in its title and aria-label). */
+.page .iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+}
+.iconPercent {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.page .iconButton:hover:not(:disabled) {
+  background: var(--lf);
+}
+.iconButton:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 2px;
+}
+.page .buttonPrimary.iconButton {
+  color: var(--lf);
+}
+.page .buttonPrimary.iconButton:hover:not(:disabled) {
+  background: var(--lf);
+  color: var(--fir);
+}
+.page a.iconButton {
+  text-decoration: none;
+}

@@ -14,6 +14,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { lstat, stat } from "node:fs/promises";
 import path from "node:path";
 import { readEnvSecrets } from "./base-repo";
+import { invalidateDiskUsage } from "./disk-cache";
+import { isFreeingSpace } from "./free-space-state";
 import { listDemos, type Demo } from "./demos";
 import { clean, cleanEnv, killGroup } from "./jobs";
 
@@ -130,6 +132,7 @@ function runPhase(site: Site, cwd: string) {
   });
   child.once("close", (code) => {
     clearTimeout(timer);
+    if (site.phase === "installing") void invalidateDiskUsage(cwd); // the packages were just (partly) installed
     if (site.state !== "running") return;
     if (site.phase === "installing" && code === 0 && !site.stopRequested) {
       site.phase = "dev";
@@ -149,6 +152,7 @@ export async function startDemoSite(branch: unknown): Promise<{ ok: boolean; mes
   if (!demo.port) return { ok: false, message: "This demo has no port in its settings file." };
 
   if (sites.get(demo.branch)?.state === "running") return { ok: true, message: "It's already starting or running." };
+  if (isFreeingSpace(demo.path)) return { ok: false, message: "Disk space is being freed in this demo. Wait until that is finished." };
   if (demo.running) return { ok: false, message: `Something is already running on port ${demo.port}. It wasn't started here, so stop it where you started it.` };
   if ([...sites.values()].filter((s) => s.state === "running").length >= MAX_RUNNING) {
     return { ok: false, message: `${MAX_RUNNING} demos are running already. Stop one first.` };

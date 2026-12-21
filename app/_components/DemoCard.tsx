@@ -4,11 +4,16 @@ import Link from "next/link";
 import { demoHref } from "@/lib/demo-href";
 import type { Demo } from "@/lib/demos";
 import { shortUrl, useDemoControls } from "./DemoLive";
+import { useState } from "react";
+import { DemoSize } from "./DiskUsage";
+import { CancelIcon, CmsIcon, CodeIcon, IconButton, IconLink, OpenSiteIcon, PlayIcon, StopIcon } from "./ActionIcons";
+import FreeSpaceButton from "./FreeSpaceButton";
 import { Log } from "./JobParts";
 import s from "../home.module.css";
 
 export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cmsUrl: string | null; vscodeHref: string }) {
   const { live, pending, message, running, managed, starting, stopping, crashed, canStart, status, localUrl, tone, start, stop } = useDemoControls(demo);
+  const [freeMessage, setFreeMessage] = useState<string | null>(null);
   const statusClass = tone === "broken" ? s.stateBroken : tone === "running" ? s.stateRunning : s.stateStopped;
 
   return (
@@ -51,6 +56,14 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
             </dd>
           </div>
         )}
+        {!demo.broken && (
+          <div>
+            <dt>Disk space</dt>
+            <dd>
+              <DemoSize path={demo.path} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Folder</dt>
           <dd>
@@ -60,37 +73,26 @@ export default function DemoCard({ demo, cmsUrl, vscodeHref }: { demo: Demo; cms
       </dl>
 
       <div className={s.demoLinks}>
-        {running && !stopping && demo.port && (
-          <a className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} href={`http://localhost:${demo.port}`} target="_blank" rel="noopener noreferrer">
-            Open site
-          </a>
-        )}
+        {running && !stopping && demo.port && <IconLink primary label="Open site" icon={<OpenSiteIcon />} href={`http://localhost:${demo.port}`} />}
         {canStart && (managed || starting) && (
-          <button type="button" className={`${s.button} ${s.linkButton}`} disabled={pending || stopping} onClick={() => stop()}>
-            {stopping ? "Stopping…" : starting ? "Cancel" : "Stop"}
-          </button>
+          <IconButton
+            label={stopping ? "Stopping…" : starting ? "Cancel" : "Stop"}
+            icon={starting && !stopping ? <CancelIcon /> : <StopIcon />}
+            disabled={pending || stopping}
+            onClick={() => stop()}
+          />
         )}
-        {canStart && !managed && !running && (
-          <button type="button" className={`${s.button} ${s.buttonPrimary} ${s.linkButton}`} disabled={pending} onClick={() => start()}>
-            {pending ? "Starting…" : "Start"}
-          </button>
-        )}
-        {!demo.broken && (
-          <a className={`${s.button} ${s.linkButton}`} href={vscodeHref}>
-            Open in VS Code
-          </a>
-        )}
-        {cmsUrl && (
-          <a className={`${s.button} ${s.linkButton}`} href={cmsUrl} target="_blank" rel="noopener noreferrer">
-            Open the CMS
-          </a>
-        )}
+        {canStart && !managed && !running && <IconButton primary label={pending ? "Starting…" : "Start"} icon={<PlayIcon />} disabled={pending} onClick={() => start()} />}
+        {!demo.broken && <FreeSpaceButton branch={demo.branch} path={demo.path} busy={running || starting || managed || stopping} onMessage={setFreeMessage} />}
+        {!demo.broken && <IconLink label="Open in VS Code" icon={<CodeIcon />} href={vscodeHref} external={false} />}
+        {cmsUrl && <IconLink label="Open the CMS" icon={<CmsIcon />} href={cmsUrl} />}
       </div>
 
       {demo.broken && <p className={s.demoNote}>Git can&apos;t find this folder.</p>}
       {running && !managed && !stopping && <p className={s.demoNote}>Started outside the manager, so it can only be stopped where it was started.</p>}
       {starting && <p className={s.demoNote}>Starting. The first page can take up to a minute.</p>}
       {crashed && <p className={s.demoNote}>The website stopped on its own. Open the output to see why, then start it again.</p>}
+      {freeMessage && <p className={s.demoNote}>{freeMessage}</p>}
       {message && (
         <p className={s.demoNote} role="alert">
           {message}

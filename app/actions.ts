@@ -9,6 +9,7 @@ import { buildRemovalPlan, removeDemo, type RemovalPlan, type RemovalResult } fr
 import { createRecreate, previewRecreate, type RecreateResult } from "@/lib/demo-recreate";
 import { pickEnvFile, type EnvInfo } from "@/lib/env-picker";
 import { getDemo } from "@/lib/demos";
+import { startFreeDemoSpace, type FreeSpaceStart } from "@/lib/demo-free-space";
 import { startDemoSite, stopDemoSite } from "@/lib/demo-sites";
 import { isJobKind, startJob, stopJob } from "@/lib/jobs";
 import { isLocalRequest } from "@/lib/local-request";
@@ -197,4 +198,11 @@ export async function removeDemoAction(branch: string, selection: unknown, confi
   // summary. The page refreshes the dashboard itself when it navigates away.
   if (!result.localRemoved) revalidatePath("/", "layout");
   return result;
+}
+
+/** Starts deleting what `yarn install` created in one demo's folder (node_modules and friends), in the background. The only input is the demo's branch; the folder comes from git. Progress: /api/free-space. */
+export async function freeDemoSpaceAction(branch: string): Promise<FreeSpaceStart> {
+  if (!(await isLocalRequest())) return { ok: false, message: "This can only be done from the computer the manager is running on." };
+  console.info("[demo-free-space] requested"); // never the demo's name
+  return startFreeDemoSpace(branch);
 }

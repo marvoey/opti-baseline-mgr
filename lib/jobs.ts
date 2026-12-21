@@ -13,6 +13,7 @@
  *    on the button being disabled.
  */
 import { IS_NATIVE_WINDOWS } from "./platform";
+import { invalidateAllDiskUsage, invalidateDiskUsage } from "./disk-cache";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
@@ -321,6 +322,10 @@ export async function startJob(kind: JobKind, options: StartOptions = {}): Promi
     job.exitCode = code;
     job.endedAt = Date.now();
     job.state = job.stopRequested ? "stopped" : job.timedOut ? "timeout" : code === 0 ? "passed" : "failed";
+    // Packages or a demo folder just changed on disk, so the kept sizes for them are out of date.
+    if (kind === "install") void invalidateDiskUsage(options.cwd ?? dir);
+    else if (kind === "recreate-install" && options.cwd) void invalidateDiskUsage(options.cwd);
+    else if (kind === "demo-create") void invalidateAllDiskUsage();
     if (job.state === "passed" || job.state === "failed") {
       const text = clean(job.rawOutput, job.secrets);
       job.summary = parse(kind, text, code);

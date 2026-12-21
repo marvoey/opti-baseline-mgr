@@ -6,6 +6,7 @@ import { checkEnvValue } from "@/lib/env-fields";
 import { vscodeLink } from "@/lib/vscode-link";
 import s from "../home.module.css";
 import DemoViews from "./DemoViews";
+import DiskSummary from "./DiskUsage";
 import DetectedSetup from "./DetectedSetup";
 import PauseButton from "./PauseButton";
 import RefreshButton from "./RefreshButton";
@@ -54,7 +55,10 @@ export default async function Dashboard() {
           </div>
         </section>
       ) : (
+        <>
+        <DiskSummary />
         <DemoViews items={demos.map((demo) => ({ demo, vscodeHref: vscodeLink(demo.path) }))} cmsUrl={cmsUrl} />
+        </>
       )}
 
       <p className={s.dashFoot}>
